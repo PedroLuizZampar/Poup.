@@ -4,6 +4,7 @@ import { prisma } from "../../prisma";
 import {
   buildHistoryIndex,
   detectTransferPairs,
+  detectarTransferenciasDoCasal,
   suggestCategory,
   TRANSFER_WINDOW_DAYS,
   type SuggestionContext,
@@ -75,19 +76,12 @@ export async function processNewTransactions(
   // 1. Universo do pareamento: a outra ponta pode ter entrado num sync
   //    anterior, então a janela de datas manda, não o lote.
   //
-  //    O universo é o de **uma** pessoa. É o estado atual, e não uma questão
-  //    encerrada: somar os dois membros faria o Pix de um para o outro ser
-  //    reconhecido como o que ele é, movimento interno. Hoje ele entra no
-  //    relatório do casal como despesa de um **e** receita do outro, inflando os
-  //    gastos do mês num evento em que nenhum dinheiro saiu do espaço.
-  //
-  //    O que segura a mudança é o risco de falso positivo: o pareamento decide
-  //    por valor e data, e somar os membros alarga o conjunto de candidatos — duas
-  //    transações sem relação nenhuma, de mesmo valor, na mesma janela de três
-  //    dias, passariam a poder casar. O risco já existe entre as contas de uma
-  //    pessoa só, onde foi aceito; entre membros ele é maior porque o conjunto é.
-  //    Contar ou não o dinheiro que anda entre os dois é decisão de produto, e
-  //    até ela vir fica assim.
+  //    O universo é o de **uma** pessoa. Somar os membros aqui alargaria o
+  //    conjunto de candidatos de uma regra que decide só por valor e data — duas
+  //    transações sem relação, de mesmo valor, na mesma janela de três dias,
+  //    passariam a poder casar. O Pix entre os dois tem caminho próprio,
+  //    `parearTransferenciasDoCasal`, que exige uma prova a mais: o nome da
+  //    outra pessoa na descrição.
   const datas = novas.map((t) => t.date.getTime());
   const universo = await prisma.transaction.findMany({
     where: {
@@ -226,6 +220,101 @@ export async function processNewTransactions(
     suggested,
     withoutGuess: semDecisao.length - suggested,
   };
+}
+
+/** Quanto para tras o pareamento do casal revisita a cada sync. */
+const JANELA_DO_CASAL_REVISITA_DIAS = 60;
+
+/**
+ * Reconhece o dinheiro que andou de um membro do espaco para o outro e marca as
+ * duas pontas como transferencia.
+ *
+ * Roda depois do pipeline das novas, e sobre uma janela, e nao so sobre o lote:
+ * as duas pontas moram em conexoes de pessoas diferentes, sincronizadas em
+ * momentos diferentes — o Pix que a Ana mandou hoje so encontra a outra ponta
+ * quando o Bento sincronizar, talvez amanha.
+ *
+ * So toca no que ninguem decidiu: linha sem categoria ou em "Sem categoria".
+ * Uma ponta que alguem ja categorizou a mao fica como esta — este caminho nao
+ * pede confirmacao, e desfazer a decisao de outra pessoa sem perguntar seria
+ * pior que contar o Pix duas vezes. Ver `detectarTransferenciasDoCasal` para a
+ * prova que a regra exige alem de valor e data.
+ */
+export async function parearTransferenciasDoCasal(scope: Scope, agora: Date = new Date()): Promise<number> {
+  if (scope.memberIds.length < 2) return 0;
+
+  const systemIds = await ensureSystemCategories(prisma, scope.householdId);
+  const semCategoria = systemIds[SystemCategoryKey.UNCATEGORIZED];
+  const desde = new Date(agora.getTime() - JANELA_DO_CASAL_REVISITA_DIAS * DAY_MS);
+
+  const [linhas, membros] = await Promise.all([
+    prisma.transaction.findMany({
+      where: {
+        userId: { in: scope.memberIds },
+        date: { gte: desde },
+        transferPairId: null,
+        compensationId: null,
+        OR: [{ categoryId: null }, { categoryId: semCategoria }],
+        account: { type: { not: "CREDIT" } },
+      },
+      select: {
+        id: true,
+        userId: true,
+        amount: true,
+        type: true,
+        date: true,
+        description: true,
+        transferPairId: true,
+        account: { select: { type: true } },
+      },
+    }),
+    prisma.user.findMany({
+      where: { id: { in: scope.memberIds } },
+      select: { id: true, name: true },
+    }),
+  ]);
+
+  const candidatos = linhas.map((l) => ({
+    id: l.id,
+    userId: l.userId,
+    accountType: l.account.type,
+    amount: Number(l.amount),
+    type: l.type,
+    date: l.date,
+    description: l.description,
+    transferPairId: l.transferPairId,
+  }));
+
+  // As de quem sincronizou procuram a outra ponta entre as do espaco inteiro.
+  const pares = detectarTransferenciasDoCasal(
+    candidatos.filter((c) => c.userId === scope.userId),
+    candidatos,
+    membros
+  );
+  if (pares.length === 0) return 0;
+
+  const marcacoes = pares.map((par) =>
+    prisma.transaction.updateMany({
+      // `transferPairId: null` de novo: um sync simultaneo do parceiro pode ter
+      // pareado uma das pontas entre a leitura e esta escrita.
+      where: { id: { in: [par.aId, par.bId] }, userId: { in: scope.memberIds }, transferPairId: null },
+      data: { categoryId: systemIds[SystemCategoryKey.TRANSFER], transferPairId: randomUUID() },
+    })
+  );
+  for (const lote of emLotes(marcacoes, LOTE)) {
+    await prisma.$transaction(lote);
+  }
+
+  // Mesma regra do pareamento de uma pessoa so: pendente e sinonimo de sem
+  // categoria, e as duas pontas agora tem uma.
+  const ids = pares.flatMap((p) => [p.aId, p.bId]);
+  for (const lote of emLotes(ids)) {
+    await prisma.categorySuggestion.deleteMany({
+      where: { userId: { in: scope.memberIds }, transactionId: { in: lote }, status: "PENDING" },
+    });
+  }
+
+  return ids.length;
 }
 
 /**

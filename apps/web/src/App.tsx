@@ -13,6 +13,8 @@ import { CategoriesPage } from "./pages/CategoriesPage";
 import { PlanningPage } from "./pages/PlanningPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { ProfilePage } from "./pages/ProfilePage";
+import { CardsPage } from "./pages/CardsPage";
+import { CardDetailPage } from "./pages/CardDetailPage";
 import { ThemeProvider } from "./context/ThemeContext";
 import { PrivacyProvider } from "./context/PrivacyContext";
 import { ToastProvider } from "./components/ui/Toast";
@@ -116,6 +118,8 @@ export function App() {
                   <Route path="/categorias" element={<CategoriesPage />} />
                   <Route path="/planejamento" element={<PlanningPage />} />
                   <Route path="/relatorios" element={<ReportsPage />} />
+                  <Route path="/cartoes" element={<CardsPage />} />
+                  <Route path="/cartoes/:accountId" element={<CardDetailPage />} />
                   <Route
                     path="/perfil"
                     element={

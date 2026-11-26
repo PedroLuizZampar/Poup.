@@ -12,6 +12,13 @@ export {
 } from "./transfers";
 
 export {
+  JANELA_DO_CASAL_DIAS,
+  detectarTransferenciasDoCasal,
+  palavrasDoNome,
+  type CandidatoDoCasal,
+} from "./transfersCasal";
+
+export {
   PLUGGY_CONFIDENCE,
   RULE_CONFIDENCE,
   buildHistoryIndex,

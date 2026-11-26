@@ -11,6 +11,7 @@ import type { UserDTO } from "@poup/shared";
 import { useTheme } from "../../context/ThemeContext";
 import { usePrivacy } from "../../context/PrivacyContext";
 import { useOnlineStatus } from "../../hooks/usePwa";
+import { useAutoSync } from "../../hooks/useAutoSync";
 
 export function AppLayout({
   user,
@@ -28,11 +29,18 @@ export function AppLayout({
   const location = useLocation();
   const userMenuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  function refreshUnread() {
     fetchNotifications()
       .then((data) => setUnreadCount(data.unreadCount))
       .catch(() => {});
-  }, []);
+  }
+
+  useEffect(refreshUnread, []);
+
+  // Sincroniza ao abrir quando a conexão está velha ou o webhook avisou, e gera
+  // os alertas do dia (fatura vencendo, limite) — que mudam com o calendário,
+  // e não só com o sync.
+  useAutoSync(user, refreshUnread);
 
   // Fecha menu de usuário em clique externo
   useEffect(() => {
@@ -49,6 +57,7 @@ export function AppLayout({
   const navItems = [
     { label: "Início", path: "/" },
     { label: "Transações", path: "/transacoes" },
+    { label: "Cartões", path: "/cartoes" },
     { label: "Categorias", path: "/categorias" },
     { label: "Planejamento", path: "/planejamento" },
     { label: "Relatórios", path: "/relatorios" },

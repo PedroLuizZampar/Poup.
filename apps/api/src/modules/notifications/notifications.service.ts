@@ -2,6 +2,8 @@ import { prisma } from "../../prisma";
 import { NotificationSeverity } from "@prisma/client";
 import type { NotificationDTO } from "@poup/shared";
 import { listBudgets } from "../budgets/budgets.service";
+import { listCards } from "../cards/cards.service";
+import { alertasDoCartao } from "./alertasDoCartao";
 import { NotificationNotFoundError } from "../../lib/errors";
 import type { ProcessResult } from "../categorization/categorization.service";
 import type { Scope } from "../../lib/scope";
@@ -153,6 +155,45 @@ export async function generateAutomaticAlerts(scope: Scope): Promise<number> {
         data: { userId: memberId, title, body, severity },
       });
       createdCount++;
+    }
+  }
+
+  // 2. Cartoes: fatura que fechou, fatura perto de vencer, limite apertado.
+  //
+  //    A janela e de quarenta dias, e nao sete: o titulo ja carrega o mes da
+  //    fatura, entao o mesmo aviso so voltaria por engano — e uma fatura fica
+  //    fechada por ate uma semana, o que bastaria para a janela curta repetir.
+  //    O aviso de limite nao tem mes no titulo e continua com sete dias.
+  //
+  //    Cartao que falha nao derruba os avisos de orcamento ja gravados acima.
+  const cards = await listCards(scope).catch((err: any) => {
+    console.warn("Erro ao montar os cartoes para os alertas:", err?.message || err);
+    return [];
+  });
+  const quarentaDiasAtras = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
+  const agora = new Date();
+
+  for (const card of cards) {
+    for (const alerta of alertasDoCartao(card, agora)) {
+      const janela = alerta.title.startsWith("Limite") ? sevenDaysAgo : quarentaDiasAtras;
+
+      for (const memberId of scope.memberIds) {
+        const existing = await prisma.notification.findFirst({
+          where: { userId: memberId, title: alerta.title, createdAt: { gte: janela } },
+        });
+        if (existing) continue;
+
+        await prisma.notification.create({
+          data: {
+            userId: memberId,
+            title: alerta.title,
+            body: alerta.body,
+            severity: NotificationSeverity[alerta.severity],
+            link: alerta.link,
+          },
+        });
+        createdCount++;
+      }
     }
   }
 

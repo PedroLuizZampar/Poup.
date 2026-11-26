@@ -363,22 +363,48 @@ describe("diaDeVencimentoInicial", () => {
 describe("competenciaDaTransacao", () => {
   it("sem fatura, a competencia e a propria data", () => {
     const data = new Date("2026-08-22T14:30:00Z");
-    expect(competenciaDaTransacao(data, null).toISOString()).toBe("2026-08-22T14:30:00.000Z");
+    expect(competenciaDaTransacao({ date: data, billMonth: null }).toISOString()).toBe(
+      "2026-08-22T14:30:00.000Z"
+    );
   });
 
-  it("com fatura, e o primeiro dia do mes dela", () => {
-    // O dia nao importa e nao pode importar: a competencia e mensal, e fixar o
-    // dia 1 e o que a mantem independente de `creditCardDueDay`.
+  it("compra a vista no cartao conta no mes da compra, nao no da fatura", () => {
+    // Compra de 12/11 depois do fechamento do dia 5: cai na fatura de
+    // dezembro, mas conta em novembro — a fatura ja tem tela propria.
     expect(
-      competenciaDaTransacao(new Date("2026-08-22T14:30:00Z"), "2026-11").toISOString()
+      competenciaDaTransacao({
+        date: new Date("2026-11-12T12:21:00Z"),
+        billMonth: "2026-12",
+      }).toISOString()
     ).toBe("2026-11-01T00:00:00.000Z");
   });
 
-  it("mes malformado nao inventa competencia", () => {
-    const data = new Date("2026-08-22T14:30:00Z");
-    expect(competenciaDaTransacao(data, "setembro").toISOString()).toBe(
-      "2026-08-22T14:30:00.000Z"
-    );
+  it("cada parcela conta um mes depois da anterior, a partir da compra", () => {
+    const compra = new Date("2026-09-18T18:56:00Z");
+    const parcela = (i: number, date: Date, billMonth: string) =>
+      competenciaDaTransacao({
+        date,
+        purchaseDate: compra,
+        billMonth,
+        installmentIndex: i,
+        installmentTotal: 3,
+      }).toISOString();
+
+    expect(parcela(1, compra, "2026-10")).toBe("2026-09-01T00:00:00.000Z");
+    // A `date` da 2/3 ja e outubro; o que manda e a data da compra mais 1.
+    expect(parcela(2, new Date("2026-10-18T03:00:00Z"), "2026-11")).toBe("2026-10-01T00:00:00.000Z");
+    expect(parcela(3, new Date("2026-11-18T03:00:00Z"), "2026-12")).toBe("2026-11-01T00:00:00.000Z");
+  });
+
+  it("parcela sem data de compra anda a partir da propria data", () => {
+    expect(
+      competenciaDaTransacao({
+        date: new Date("2026-08-22T14:30:00Z"),
+        billMonth: "2026-09",
+        installmentIndex: 2,
+        installmentTotal: 4,
+      }).toISOString()
+    ).toBe("2026-09-01T00:00:00.000Z");
   });
 });
 
@@ -530,5 +556,45 @@ describe("mesDaFatura com ancora (as parcelas que andavam de dois em dois meses)
     expect(mesDaFatura(emAgosto, "2026-09", 1, false)).toBe("2026-09");
     expect(mesDaFatura(emAgosto, "2026-09", 2, false)).toBe("2026-10");
     expect(mesDaFatura(emAgosto, "2026-09", 8, false)).toBe("2027-04");
+  });
+});
+
+describe("calendario do cartao", () => {
+  // Fecha dia 3, vence dia 10.
+  const calendario = { diaFechamento: 3, diaVencimento: 10 };
+
+  it("sem previsao do conector, compra depois do fechamento vai para a fatura seguinte", () => {
+    expect(mesDaFatura(new Date("2026-11-25T00:00:00Z"), null, null, false, null, null, calendario)).toBe(
+      "2026-12"
+    );
+  });
+
+  it("sem previsao do conector, compra antes do fechamento fica na fatura do mes", () => {
+    // O palpite antigo — mes seguinte — mandaria esta para dezembro.
+    expect(mesDaFatura(new Date("2026-11-02T00:00:00Z"), null, null, false, null, null, calendario)).toBe(
+      "2026-11"
+    );
+  });
+
+  it("a previsao do conector continua mandando", () => {
+    expect(mesDaFatura(new Date("2026-11-02T00:00:00Z"), "2026-12", null, false, null, null, calendario)).toBe(
+      "2026-12"
+    );
+  });
+
+  it("linha de cartao sem creditCardMetadata ganha a fatura do calendario", () => {
+    expect(
+      dadosDeParcela(
+        { date: new Date("2026-11-25T00:00:00Z"), creditCardMetadata: null } as any,
+        null,
+        calendario
+      ).billMonth
+    ).toBe("2026-12");
+  });
+
+  it("sem calendario, linha sem creditCardMetadata segue sem fatura", () => {
+    expect(
+      dadosDeParcela({ date: new Date("2026-11-25T00:00:00Z"), creditCardMetadata: null } as any).billMonth
+    ).toBeNull();
   });
 });

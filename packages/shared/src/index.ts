@@ -50,6 +50,14 @@ export interface AccountDTO {
   customType: AccountType | null;
   /** Dia do mes em que a fatura vence, 1 a 31. Obrigatorio em cartao de credito. */
   creditCardDueDay: number | null;
+  /** Dia do mes em que a fatura fecha, 1 a 31. Nulo quando ninguem informou. */
+  creditCardClosingDay: number | null;
+  /** Limite total que a instituicao informa. Nulo quando o conector nao manda. */
+  creditLimit: number | null;
+  /** Limite livre que a instituicao informa — ja desconta parcelas futuras. */
+  availableCreditLimit: number | null;
+  /** Limite digitado pelo usuario. Precede `creditLimit`. */
+  customCreditLimit: number | null;
   balance: number;
   institution: string;
   institutionName: string;
@@ -87,8 +95,9 @@ export interface TransactionDTO {
    */
   dueDate: string | null;
   /**
-   * O mes em que a transacao conta (ISO, sempre dia 1 quando vem de fatura).
-   * Para cartao e o mes da fatura; para o resto e o proprio dia. E por ele que
+   * O mes em que a transacao conta (ISO, sempre dia 1 no cartao). Para cartao
+   * e o mes da compra, e cada parcela no mes seguinte ao da anterior — a fatura
+   * tem tela propria; para o resto e o proprio dia. E por ele que
    * relatorio, orcamento e a lista mensal somam.
    */
   competenceDate: string;
@@ -131,6 +140,11 @@ export interface InstallmentDTO extends TransactionDTO {
   status: InstallmentStatus;
   /** Quando a fatura desta parcela foi quitada (ISO). Null fora de `PAID`. */
   paidAt: string | null;
+  /**
+   * Parcela que o cartao ja cobra mas o conector ainda nao mandou — nao existe
+   * como transacao, e o id dela nao abre nada.
+   */
+  projected: boolean;
 }
 
 export interface InstallmentsResponse {
@@ -256,6 +270,10 @@ export interface UpdateAccountRequest {
   customType?: AccountType | null;
   /** Dia do vencimento da fatura, 1 a 31. Obrigatorio quando o tipo efetivo e CREDIT. */
   creditCardDueDay?: number | null;
+  /** Dia do fechamento da fatura, 1 a 31. Null volta a estimativa. */
+  creditCardClosingDay?: number | null;
+  /** Limite digitado a mao. Null volta ao que a instituicao informa. */
+  customCreditLimit?: number | null;
 }
 
 export interface UpdateItemImageRequest {
@@ -387,6 +405,8 @@ export interface TransactionFilterQuery {
   limit?: number;
   /** Membro do espaco a filtrar. Ausente (ou "all") soma o espaco inteiro. */
   owner?: string;
+  /** Sem o pagamento de fatura (as duas pontas): ele mora na tela do cartao. */
+  excludeBillPayments?: boolean;
 }
 
 export interface ItemDTO {
@@ -400,10 +420,13 @@ export interface ItemDTO {
   status: string;
   lastSyncedAt: string | null;
   /**
-   * O webhook avisou que ha transacao nova nesta conexao e o sync ainda nao
-   * rodou. O app nunca sincroniza sozinho: isto e um convite, nao um estado.
+   * O webhook avisou que ha novidade nesta conexao (transacao nova, ou a
+   * Pluggy atualizou o item sozinha) e o sync ainda nao rodou. O app do dono
+   * sincroniza ao abrir quando isto esta ligado.
    */
   hasPendingSync: boolean;
+  /** Quem cadastrou a conexao — o unico que pode sincroniza-la. */
+  ownerUserId: string;
   createdAt: string;
 }
 
@@ -561,4 +584,159 @@ export interface SimilarTransactionDTO extends TransactionDTO {
 export interface SimilarTransactionsResponse {
   uncategorized: SimilarTransactionDTO[];
   differentCategory: SimilarTransactionDTO[];
+}
+
+/**
+ * A situacao de uma fatura, do ponto de vista de hoje.
+ *
+ * - `OPEN`: a que esta recebendo compras agora.
+ * - `CLOSED`: ja fechou e ainda nao venceu — o valor nao muda mais.
+ * - `PAID`: a instituicao informou o pagamento.
+ * - `FUTURE`: ainda nao abriu; so tem parcelas que vao cair nela.
+ * - `PAST`: venceu e o app nao sabe se foi paga (o conector nao informa).
+ */
+export type CreditBillStatus = "OPEN" | "CLOSED" | "PAID" | "FUTURE" | "PAST";
+
+export interface CreditBillDTO {
+  /** O mes do vencimento, "YYYY-MM" — a mesma chave de `billMonth`. */
+  month: string;
+  closingDate: string;
+  /** Ja postergado para o proximo dia util. */
+  dueDate: string;
+  amount: number;
+  /**
+   * `INSTITUTION` quando o valor e o total da fatura que o banco informou;
+   * `TRANSACTIONS` quando e a soma do que o app importou.
+   */
+  amountSource: "INSTITUTION" | "TRANSACTIONS";
+  status: CreditBillStatus;
+  paidAt: string | null;
+  paidAmount: number | null;
+  transactionCount: number;
+  /**
+   * Parcelas que o banco ja cobra nesta fatura mas o conector ainda nao
+   * mandou (ele so manda quando lanca). Ja somadas em `amount`.
+   */
+  projectedInstallments: {
+    description: string;
+    amount: number;
+    installmentIndex: number;
+    installmentTotal: number;
+    /** A fatura em que cai. */
+    month: string;
+    /** O mes em que conta no painel: o da compra, mais um por parcela. */
+    competenceMonth: string;
+  }[];
+}
+
+export interface CreditCardLimitDTO {
+  total: number;
+  used: number;
+  /** Negativo quando o cartao passou do limite. */
+  available: number;
+  /** 0 a 100+, arredondado. */
+  percentage: number;
+  limitSource: "INSTITUTION" | "MANUAL";
+  /**
+   * `INSTITUTION`: limite menos disponivel, como o banco informa — ja inclui
+   * as parcelas futuras. `BALANCE`: o saldo do cartao que o banco informa,
+   * quando ele nao manda o disponivel. `ESTIMATED`: a soma das faturas que o
+   * app conhece.
+   */
+  usageSource: "INSTITUTION" | "BALANCE" | "ESTIMATED";
+}
+
+export interface CreditCardDTO {
+  accountId: string;
+  name: string;
+  institutionName: string;
+  institutionImageUrl: string | null;
+  customImageUrl: string | null;
+  ownerUserId: string;
+  dueDay: number;
+  closingDay: number;
+  /** O dia de fechamento e palpite (uma semana antes do vencimento). */
+  closingDayEstimated: boolean;
+  limit: CreditCardLimitDTO | null;
+  /** O saldo que a instituicao informa para o cartao. */
+  institutionBalance: number;
+  minimumPayment: number | null;
+  /** A fatura que esta recebendo compras agora. */
+  openBill: CreditBillDTO;
+  /** A fatura fechada que ainda vai vencer. Nula fora dessa janela. */
+  closedBill: CreditBillDTO | null;
+  /** As faturas seguintes a aberta que ja tem parcela agendada, em ordem. */
+  upcoming: CreditBillDTO[];
+  /** Fechada nao paga + aberta + futuras: o que ja esta comprometido. */
+  committedTotal: number;
+  lastSyncedAt: string | null;
+}
+
+export interface CreditCardDetailDTO {
+  card: CreditCardDTO;
+  bill: CreditBillDTO;
+  transactions: TransactionDTO[];
+}
+
+/**
+ * Uma linha da projecao: uma conta que se repete, uma parcela, ou o gasto
+ * medio de uma categoria.
+ */
+export interface ProjectionItemDTO {
+  key: string;
+  label: string;
+  categoryId: string | null;
+  categoryName: string | null;
+  /** O que entra no total do mes: o lancado, ou a estimativa se for maior. */
+  amount: number;
+  /** Quanto ja foi lancado com competencia no mes projetado. */
+  postedAmount: number;
+  /**
+   * A estimativa sem o lancado: a media da recorrencia ou da categoria, o
+   * valor da parcela.
+   */
+  estimatedAmount: number;
+  /** Contexto curto: "todo dia 10", "parcela 3/10", "media de 3 meses". */
+  note: string | null;
+}
+
+/**
+ * - `RECURRING`: o que se repete todo mes com valor e dia parecidos (salario,
+ *   assinatura, conta de luz), detectado no historico.
+ * - `INSTALLMENTS`: parcelas ja lancadas ou previstas para o mes.
+ * - `AVERAGE`: o resto, pela media dos ultimos meses, por categoria.
+ *
+ * Do lado das despesas so entram as categorias marcadas como fixas — e as
+ * parcelas, que sao compromisso assumido seja qual for a categoria.
+ */
+export type ProjectionGroupKind = "RECURRING" | "INSTALLMENTS" | "AVERAGE";
+
+export interface ProjectionGroupDTO {
+  kind: ProjectionGroupKind;
+  total: number;
+  items: ProjectionItemDTO[];
+}
+
+export interface ProjectionSideDTO {
+  total: number;
+  /** A parte do total que ja foi lancada. */
+  postedTotal: number;
+  groups: ProjectionGroupDTO[];
+}
+
+/** Receitas e despesas estimadas de um mes, por competencia. */
+export interface ProjectionDTO {
+  /** "YYYY-MM". */
+  month: string;
+  /** Os meses fechados de onde saiu a media por categoria. */
+  baseMonths: string[];
+  income: ProjectionSideDTO;
+  /** Categorias fixas e parcelas: recorrencias, parcelas e media. */
+  fixedExpense: ProjectionSideDTO;
+  /** O resto, so pela media por categoria dos mesmos meses de base. */
+  variableExpense: ProjectionSideDTO;
+  /** Fixas mais variaveis. */
+  expenseTotal: number;
+  /** Receitas menos despesas. */
+  balance: number;
 }

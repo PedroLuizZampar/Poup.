@@ -26,6 +26,10 @@ export function resolveAccountType(account: {
   return account.customType ?? account.type;
 }
 
+function numeroOuNulo(valor: { toString(): string } | null): number | null {
+  return valor == null ? null : Number(valor);
+}
+
 export async function listAccounts(scope: Scope): Promise<AccountDTO[]> {
   const accounts = await prisma.account.findMany({
     // Sem seletor de pessoa nesta tela: as contas do espaco vem todas, ou o
@@ -46,6 +50,10 @@ export async function listAccounts(scope: Scope): Promise<AccountDTO[]> {
       originalType: acc.type,
       customType: acc.customType,
       creditCardDueDay: acc.creditCardDueDay,
+      creditCardClosingDay: acc.creditCardClosingDay,
+      creditLimit: numeroOuNulo(acc.creditLimit),
+      availableCreditLimit: numeroOuNulo(acc.availableCreditLimit),
+      customCreditLimit: numeroOuNulo(acc.customCreditLimit),
       balance: Number(acc.balance),
       institution,
       institutionName: institution,
@@ -66,6 +74,10 @@ export interface UpdateAccountInput {
   /** Null volta ao tipo que a Pluggy derivou. */
   customType?: AccountType | null;
   creditCardDueDay?: number | null;
+  /** Null volta a estimativa de uma semana antes do vencimento. */
+  creditCardClosingDay?: number | null;
+  /** Null volta ao limite que a instituicao informa. */
+  customCreditLimit?: number | null;
 }
 
 /** Os campos que o usuário edita numa conta. Ausente é "não mexa". */
@@ -112,6 +124,14 @@ export async function updateAccount(
       // reencontra o que tinha cadastrado, em vez de digitar de novo.
       ...(input.creditCardDueDay !== undefined && {
         creditCardDueDay: input.creditCardDueDay,
+      }),
+      // O sync preenche o fechamento so quando ele esta vazio — entao o que o
+      // usuario grava aqui fica. Apagar devolve a vaga ao proximo sync.
+      ...(input.creditCardClosingDay !== undefined && {
+        creditCardClosingDay: input.creditCardClosingDay,
+      }),
+      ...(input.customCreditLimit !== undefined && {
+        customCreditLimit: input.customCreditLimit,
       }),
     },
   });

@@ -81,9 +81,14 @@ webhookRouter.post(
       }
     }
 
-    if (evento === "transactions/created") {
+    if (evento === "transactions/created" || evento === "item/updated") {
       // O payload traz um link, e não os ids: o volume não tem tamanho
-      // conhecido, e o sync normal resolve. Aqui só fica o aviso.
+      // conhecido, e o sync normal resolve. Aqui só fica o aviso — e o app do
+      // dono, ao abrir, sincroniza sozinho quando o vê (`useAutoSync`).
+      //
+      // `item/updated` é a Pluggy avisando que atualizou a conexão por conta
+      // própria (ela faz isso periodicamente): saldo, limite e fatura podem ter
+      // mudado mesmo sem transação nova.
       await prisma.item.update({
         where: { id: item.id },
         data: { hasPendingSync: true },

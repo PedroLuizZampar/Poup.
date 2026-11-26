@@ -6,6 +6,7 @@ import type {
   GoalDTO,
   AccountDTO,
   ReportSummaryDTO,
+  CreditCardDTO,
 } from "@poup/shared";
 import {
   fetchTransactions,
@@ -13,6 +14,7 @@ import {
   fetchGoals,
   fetchAccounts,
   fetchReportSummary,
+  fetchCards,
   checkNotifications,
   syncItem,
 } from "../lib/api";
@@ -30,6 +32,8 @@ import { CategoryTile } from "../components/ui/CategoryTile";
 import { InstitutionLogo } from "../components/ui/InstitutionLogo";
 import { MonthlyFlowChart } from "../components/dashboard/MonthlyFlowChart";
 import { MonthSummaryPanel } from "../components/dashboard/MonthSummaryPanel";
+import { CardsWidget } from "../components/cards/CardsWidget";
+import { UpcomingBillsWidget } from "../components/cards/UpcomingBillsWidget";
 import { useToast } from "../components/ui/Toast";
 import { useCategories } from "../hooks/useCategories";
 import { SuggestionsButton } from "../components/suggestions/SuggestionsButton";
@@ -37,6 +41,7 @@ import { SyncButton } from "../components/sync/SyncButton";
 import { notifySuggestionsChanged } from "../hooks/useSuggestionsCount";
 import { useMonthNavigation } from "../hooks/useMonthNavigation";
 import { useCurrentUser } from "../hooks/useCurrentUser";
+import { useDataChanged } from "../hooks/useDataChanged";
 import { OwnerFilter, ownerParaQuery } from "../components/ui/OwnerFilter";
 import { summarizeAccounts } from "../lib/accounts";
 import { contagem, formatCurrency, formatDate } from "../lib/format";
@@ -58,6 +63,7 @@ export function DashboardPage() {
   const [summary, setSummary] = useState<ReportSummaryDTO | null>(null);
   const [recentTransactions, setRecentTransactions] = useState<TransactionDTO[]>([]);
   const [accounts, setAccounts] = useState<AccountDTO[]>([]);
+  const [cards, setCards] = useState<CreditCardDTO[]>([]);
   const [budgets, setBudgets] = useState<BudgetDTO[]>([]);
   const [goals, setGoals] = useState<GoalDTO[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,12 +86,22 @@ export function DashboardPage() {
     try {
       setLoading(true);
       const owner = ownerParaQuery(membros, ownerFilter);
-      const [reportSummary, txs, bdg, gls, accs] = await Promise.all([
+      const [reportSummary, txs, bdg, gls, accs, crds] = await Promise.all([
         fetchReportSummary({ month: month.month, history: FLOW_CHART_MONTHS, owner }),
-        fetchTransactions({ month: month.month, limit: RECENT_TRANSACTIONS_LIMIT, owner }),
+        // Como a tela de Transações, sem o pagamento de fatura: ele mora na
+        // tela do cartão.
+        fetchTransactions({
+          month: month.month,
+          limit: RECENT_TRANSACTIONS_LIMIT,
+          owner,
+          excludeBillPayments: true,
+        }),
         fetchBudgets(month.month).catch(() => []),
         fetchGoals().catch(() => []),
         fetchAccounts().catch(() => []),
+        // O cartao e do agora — fatura aberta, limite de hoje —, e nao do mes
+        // navegado: por isso nao recebe `month`.
+        fetchCards().catch(() => [] as CreditCardDTO[]),
       ]);
 
       setSummary(reportSummary);
@@ -93,6 +109,7 @@ export function DashboardPage() {
       setBudgets(bdg);
       setGoals(gls);
       setAccounts(accs);
+      setCards(crds);
     } catch (err: any) {
       console.error("Erro ao carregar dados do dashboard:", err);
       toast.error("Erro ao carregar os dados do painel.");
@@ -175,6 +192,9 @@ export function DashboardPage() {
   useEffect(() => {
     loadDashboard();
   }, [month.month, ownerFilter]);
+
+  // O sync automático do layout trouxe dados novos.
+  useDataChanged(() => void loadDashboard());
 
   const accountTotals = useMemo(() => summarizeAccounts(accounts), [accounts]);
 
@@ -366,6 +386,9 @@ export function DashboardPage() {
 
         {/* Coluna Direita (Widgets) */}
         <div className="flex flex-col gap-6">
+          <CardsWidget cards={cards} />
+          <UpcomingBillsWidget cards={cards} />
+
           {/* Widget Minhas Contas */}
           <Card
             variant="widget"

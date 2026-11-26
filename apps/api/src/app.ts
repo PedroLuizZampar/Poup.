@@ -12,6 +12,8 @@ import { budgetsRouter } from "./modules/budgets/budgets.routes";
 import { goalsRouter } from "./modules/goals/goals.routes";
 import { notificationsRouter } from "./modules/notifications/notifications.routes";
 import { accountsRouter } from "./modules/accounts/accounts.routes";
+import { cardsRouter } from "./modules/cards/cards.routes";
+import { projectionRouter } from "./modules/projection/projection.routes";
 import { reportsRouter } from "./modules/reports/reports.routes";
 import { suggestionsRouter } from "./modules/categorization/suggestions.routes";
 import { householdRouter } from "./modules/household/household.routes";
@@ -117,6 +119,8 @@ apiRouter.get("/health", (_req, res) => {
 
 apiRouter.use("/auth", authRouter);
 apiRouter.use("/accounts", accountsRouter);
+apiRouter.use("/cards", cardsRouter);
+apiRouter.use("/projection", projectionRouter);
 apiRouter.use("/categories", categoriesRouter);
 apiRouter.use("/transactions", transactionsRouter);
 apiRouter.use("/reports", reportsRouter);

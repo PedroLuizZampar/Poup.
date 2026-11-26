@@ -1,11 +1,15 @@
 import React, { useState, useEffect, useMemo } from "react";
 import type {
+  ProjectionDTO,
   ReportCategoryTotalDTO,
   ReportKindTotalDTO,
   ReportPeriod,
   ReportSummaryDTO,
 } from "@poup/shared";
-import { fetchReportSummary } from "../lib/api";
+import { fetchProjection, fetchReportSummary } from "../lib/api";
+import { projecaoComoRelatorio, type RelatorioExibido } from "../lib/projecao";
+import { useCategories } from "../hooks/useCategories";
+import { formatMonthFull, formatMonthShort } from "../lib/date";
 import { CardSkeleton } from "../components/common/Skeleton";
 import { EmptyState } from "../components/common/EmptyState";
 import { CategoryTile, normalizeColorKey } from "../components/ui/CategoryTile";
@@ -18,27 +22,44 @@ import { Money } from "../components/ui/Money";
 /** Dentro de cada grupo, depois da 6ª categoria a cauda vira uma linha só. */
 const TOP_CATEGORIES = 6;
 
-const PERIOD_OPTIONS: Array<{ value: ReportPeriod; label: string }> = [
+/** Os períodos do relatório, mais o próximo mês — que é projeção, não extrato. */
+type Periodo = ReportPeriod | "next";
+
+const PERIOD_OPTIONS: Array<{ value: Periodo; label: string }> = [
   { value: "current", label: "Mês atual" },
   { value: "3m", label: "Últimos 3 meses" },
   { value: "6m", label: "Últimos 6 meses" },
   { value: "year", label: "Este ano" },
   { value: "all", label: "Todo o período" },
+  { value: "next", label: "Próximo mês (projeção)" },
 ];
+
+/** "ago, set e out" */
+function listaDeMeses(meses: string[]): string {
+  const nomes = meses.map((m) => formatMonthShort(m).toLowerCase());
+  if (nomes.length <= 1) return nomes.join("");
+  return `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
+}
 
 export function ReportsPage() {
   const user = useCurrentUser();
   const membros = user.household.members;
+  const { categoryMap } = useCategories();
 
   const [summary, setSummary] = useState<ReportSummaryDTO | null>(null);
+  const [projecao, setProjecao] = useState<ProjectionDTO | null>(null);
   const [loading, setLoading] = useState(true);
-  const [period, setPeriod] = useState<ReportPeriod>("current");
+  const [period, setPeriod] = useState<Periodo>("current");
   const [ownerFilter, setOwnerFilter] = useState<string>("all");
+  const ehProjecao = period === "next";
 
   /**
    * Um pedido por período, com os totais já somados no banco. A página baixava
    * o histórico **inteiro** de transações e filtrava por data no navegador —
    * o que cresce sem teto conforme o extrato aumenta.
+   *
+   * O próximo mês vem de outro lugar (`/projection`), mas é desenhado igual:
+   * o mesmo painel de fixas × variáveis, para comparar com o mês que passou.
    */
   useEffect(() => {
     let cancelled = false;
@@ -47,11 +68,19 @@ export function ReportsPage() {
       try {
         setLoading(true);
         const owner = ownerParaQuery(membros, ownerFilter);
-        const result = await fetchReportSummary({ period, owner });
-        if (!cancelled) setSummary(result);
+        if (period === "next") {
+          const result = await fetchProjection({ owner });
+          if (!cancelled) setProjecao(result);
+        } else {
+          const result = await fetchReportSummary({ period, owner });
+          if (!cancelled) setSummary(result);
+        }
       } catch (err) {
         console.error("Erro ao carregar relatórios:", err);
-        if (!cancelled) setSummary(null);
+        if (!cancelled) {
+          setSummary(null);
+          setProjecao(null);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -63,10 +92,18 @@ export function ReportsPage() {
     };
   }, [period, ownerFilter, membros.length]);
 
-  const totalIncome = summary?.income ?? 0;
-  const totalExpense = summary?.expense ?? 0;
-  const expenseCount = summary?.expenseCount ?? 0;
-  const savingsRate = summary?.savingsRate ?? 0;
+  const exibido = useMemo<RelatorioExibido | null>(() => {
+    if (ehProjecao) return projecao ? projecaoComoRelatorio(projecao, categoryMap) : null;
+    return summary;
+  }, [ehProjecao, projecao, summary, categoryMap]);
+
+  const mesProjetado = projecao ? formatMonthFull(projecao.month) : "";
+  const mesesDeBase = projecao ? listaDeMeses(projecao.baseMonths) : "";
+
+  const totalIncome = exibido?.income ?? 0;
+  const totalExpense = exibido?.expense ?? 0;
+  const expenseCount = exibido?.expenseCount ?? 0;
+  const savingsRate = exibido?.savingsRate ?? 0;
 
   /**
    * A cauda vira uma linha só — mas por grupo, e não na lista inteira. Cortar
@@ -96,16 +133,16 @@ export function ReportsPage() {
   }
 
   const groups = useMemo<ReportKindTotalDTO[]>(() => {
-    if (!summary) return [];
+    if (!exibido) return [];
     // Fixas primeiro: é o piso do mês, o número que não se negocia. O que sobra
     // depois dele é que é a margem de manobra.
-    return [summary.byKind.fixed, summary.byKind.variable].filter(
+    return [exibido.byKind.fixed, exibido.byKind.variable].filter(
       (group) => group.categories.length > 0
     );
-  }, [summary]);
+  }, [exibido]);
 
-  const fixedTotal = summary?.byKind.fixed.amount ?? 0;
-  const variableTotal = summary?.byKind.variable.amount ?? 0;
+  const fixedTotal = exibido?.byKind.fixed.amount ?? 0;
+  const variableTotal = exibido?.byKind.variable.amount ?? 0;
   const hasExpenses = totalExpense > 0;
 
   return (
@@ -117,7 +154,9 @@ export function ReportsPage() {
             Relatórios
           </h1>
           <p className="text-xs md:text-sm text-text-secondary mt-0.5">
-            Distribuição dos seus gastos e fluxo financeiro por período
+            {ehProjecao && mesProjetado
+              ? `Projeção de ${mesProjetado}, a partir do seu histórico`
+              : "Distribuição dos seus gastos e fluxo financeiro por período"}
           </p>
         </div>
 
@@ -131,7 +170,7 @@ export function ReportsPage() {
             <Select
               size="sm"
               value={period}
-              onChange={(val) => setPeriod(val as ReportPeriod)}
+              onChange={(val) => setPeriod(val as Periodo)}
               options={PERIOD_OPTIONS}
             />
           </div>
@@ -149,7 +188,7 @@ export function ReportsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="bg-surface rounded-panel p-6 shadow-sh1 border border-border flex flex-col gap-1">
             <span className="text-overline uppercase tracking-wider text-text-secondary">
-              Receitas no período
+              {ehProjecao ? "Receitas previstas" : "Receitas no período"}
             </span>
             <div className="font-display font-extrabold text-num-xl text-income mt-0.5 tnum">
               <Money value={totalIncome} />
@@ -158,7 +197,7 @@ export function ReportsPage() {
 
           <div className="bg-surface rounded-panel p-6 shadow-sh1 border border-border flex flex-col gap-1">
             <span className="text-overline uppercase tracking-wider text-text-secondary">
-              Despesas no período
+              {ehProjecao ? "Despesas previstas" : "Despesas no período"}
             </span>
             <div className="font-display font-extrabold text-num-xl text-expense mt-0.5 tnum">
               <Money value={totalExpense} />
@@ -167,7 +206,7 @@ export function ReportsPage() {
 
           <div className="bg-surface rounded-panel p-6 shadow-sh1 border border-border flex flex-col gap-1">
             <span className="text-overline uppercase tracking-wider text-text-secondary">
-              Taxa de economia
+              {ehProjecao ? "Economia prevista" : "Taxa de economia"}
             </span>
             <div
               className={`font-display font-extrabold text-num-xl mt-0.5 tnum ${
@@ -191,14 +230,20 @@ export function ReportsPage() {
               Despesas fixas e variáveis
             </h2>
             <span className="text-caption text-text-secondary text-right">
-              {expenseCount} {expenseCount === 1 ? "despesa" : "despesas"}
+              {ehProjecao
+                ? `previsão para ${mesProjetado.toLowerCase()}`
+                : `${expenseCount} ${expenseCount === 1 ? "despesa" : "despesas"}`}
             </span>
           </div>
 
           {!hasExpenses ? (
             <EmptyState
-              title="Sem despesas no período"
-              description="Não encontramos nenhuma movimentação de saída para o período selecionado."
+              title={ehProjecao ? "Ainda não dá para projetar" : "Sem despesas no período"}
+              description={
+                ehProjecao
+                  ? "A projeção usa o seu histórico dos últimos meses. Ela aparece quando houver pelo menos um mês de extrato."
+                  : "Não encontramos nenhuma movimentação de saída para o período selecionado."
+              }
             />
           ) : (
             <>
@@ -207,11 +252,11 @@ export function ReportsPage() {
               <div className="flex h-3 rounded-full overflow-hidden bg-surface-alt border border-border/40">
                 <div
                   className="bg-cat-9-fg transition-all duration-300"
-                  style={{ width: `${summary?.byKind.fixed.percentage ?? 0}%` }}
+                  style={{ width: `${exibido?.byKind.fixed.percentage ?? 0}%` }}
                 />
                 <div
                   className="bg-cat-3-fg transition-all duration-300"
-                  style={{ width: `${summary?.byKind.variable.percentage ?? 0}%` }}
+                  style={{ width: `${exibido?.byKind.variable.percentage ?? 0}%` }}
                 />
               </div>
 
@@ -219,14 +264,16 @@ export function ReportsPage() {
                 <KindSummary
                   swatch="bg-cat-9-fg"
                   label="Fixas"
-                  hint="Repetem todo mês"
-                  group={summary!.byKind.fixed}
+                  hint={ehProjecao ? "Contas que se repetem, parcelas e média" : "Repetem todo mês"}
+                  group={exibido!.byKind.fixed}
+                  showCount={!ehProjecao}
                 />
                 <KindSummary
                   swatch="bg-cat-3-fg"
                   label="Variáveis"
-                  hint="Dependem do mês"
-                  group={summary!.byKind.variable}
+                  hint={ehProjecao ? `Média de ${mesesDeBase}` : "Dependem do mês"}
+                  group={exibido!.byKind.variable}
+                  showCount={!ehProjecao}
                 />
               </div>
 
@@ -235,7 +282,9 @@ export function ReportsPage() {
                   sabe dizer que ninguém marcou nada — e dizer "a maior parte é
                   margem de manobra" sobre 100% seria uma meia-verdade. */}
               <p className="text-caption text-text-secondary">
-                {fixedTotal === 0
+                {ehProjecao
+                  ? `Fixas: categorias marcadas como fixas e parcelas, pelas contas que se repetem e pela média de ${mesesDeBase}. Variáveis: a média de cada categoria nos mesmos meses. Compras no cartão contam no mês em que foram feitas; transferências e pagamento de fatura não entram.`
+                  : fixedTotal === 0
                   ? "Nenhuma categoria com gasto no período está marcada como fixa. Marque as suas em Categorias e este painel passa a separar as duas coisas."
                   : variableTotal === 0
                   ? "Todo o gasto do período caiu em categorias fixas — nada aqui foi decisão do mês."
@@ -332,11 +381,14 @@ function KindSummary({
   label,
   hint,
   group,
+  showCount = true,
 }: {
   swatch: string;
   label: string;
   hint: string;
   group: ReportKindTotalDTO;
+  /** Falso na projeção: ali não há despesas lançadas para contar. */
+  showCount?: boolean;
 }) {
   return (
     <div className="rounded-card border border-border bg-surface-alt/40 p-4 flex flex-col gap-1">
@@ -351,8 +403,13 @@ function KindSummary({
         <Money value={group.amount} />
       </div>
       <p className="text-caption text-text-secondary">
-        {hint} · {group.transactionCount}{" "}
-        {group.transactionCount === 1 ? "despesa" : "despesas"}
+        {hint}
+        {showCount && (
+          <>
+            {" "}
+            · {group.transactionCount} {group.transactionCount === 1 ? "despesa" : "despesas"}
+          </>
+        )}
       </p>
     </div>
   );

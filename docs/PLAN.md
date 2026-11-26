@@ -231,7 +231,59 @@ Poup/
 56. Pagamento de fatura reconhecido na conta corrente e categorizado como
     transferência — a despesa do cartão parou de contar duas vezes
 57. Webhook da Pluggy: `transactions/updated` resolve o vínculo com a fatura na
-    hora, `transactions/created` avisa que há novidade na conexão
+    hora, `transactions/created` e `item/updated` avisam que há novidade na conexão
+58. Limite do cartão: o sync guarda `creditLimit`, `availableCreditLimit` e
+    `minimumPayment` do `creditData` da Pluggy; o usuário pode digitar um limite
+    (`customCreditLimit`) quando o conector não informa. O **usado** é limite
+    menos disponível — já inclui as parcelas futuras, como no app do banco — e,
+    sem disponível informado, a soma das faturas que o app conhece (marcada como
+    estimativa na tela)
+59. Dia de fechamento por cartão (`creditCardClosingDay`), semeado do
+    `balanceCloseDate` e editável; sem ele, estimado uma semana antes do
+    vencimento. Decide qual fatura está aberta e, para conector sem
+    `billForecastDate` (ou linha de cartão sem `creditCardMetadata`), em qual
+    fatura a compra cai — o "mês seguinte" antigo errava toda compra feita entre
+    o fechamento e a virada do mês
+60. Tela do cartão (`/cartoes` e `/cartoes/:id`, API em `/cards`): fatura aberta,
+    fatura fechada a pagar, "fecha em X · vence em Y", barra de limite, compras
+    da fatura selecionada, faturas passadas e futuras, e o total já
+    comprometido. Widget "Cartões de crédito" no Dashboard, que é a entrada no
+    celular
+61. Alertas de cartão no sininho: fatura que fechou, fatura a três dias do
+    vencimento e limite acima de 80% (ou esgotado), para os dois membros, com
+    link para o cartão
+62. Sincronização automática: o app do dono sincroniza ao abrir (e ao voltar a
+    aba) quando o webhook marcou a conexão ou ela tem mais de seis horas, e gera
+    os alertas do dia uma vez por dia. Não há agendador no servidor — varrer
+    todos os usuários não cabe nos sessenta segundos da função
+63. Projeção do próximo mês (em Relatórios, opção "Próximo mês (projeção)";
+    API em `/projection`), por competência e no mesmo painel de fixas ×
+    variáveis do relatório, agregada por categoria. Fixas (categorias fixas e
+    parcelas): o que se repete (três meses seguidos, uma vez por mês, valor ±20%
+    e dia ±7 — salário, assinatura, conta) pela média, ou pelo lançado se já
+    veio; as parcelas lançadas e as que o cartão prevê; e o resto pela média
+    por categoria dos três meses fechados. Variáveis: só a média por categoria
+    dos mesmos três meses. Respeita o filtro de pessoa. Substituiu a aba
+    Assinaturas do Planejamento. As próximas faturas dos cartões moram no
+    painel inicial, não na tela do cartão
+64. Pix entre os membros do espaço reconhecido como transferência
+    (`parearTransferenciasDoCasal`): valor igual, até um dia de distância, tipos
+    opostos e o **nome da outra pessoa** na descrição de uma das pontas. Só
+    toca em linha sem categoria decidida, e revisita sessenta dias a cada sync
+65. Competência do cartão no **mês da compra** (`competenciaDoCartao`), e não
+    mais no da fatura: a compra de 12/11 que cai na fatura de dezembro conta em
+    novembro. A parcela k conta no mês da compra mais k−1 — o parcelado segue
+    dividido, cada mês com a sua parte. A fatura tem tela própria ("Próximas
+    faturas" no painel); contar por ela repetia a despesa num mês que nem
+    começou. `billMonth` e as faturas não mudam
+66. Pagamento de fatura fora da tela de Transações e das "Últimas transações"
+    do painel (`excludeBillPayments`), nas duas pontas — o débito na conta e o
+    crédito no cartão: ele mora na tela do cartão, e na lista repetiria as
+    compras do cartão, que aparecem lá normalmente
+67. Lista de parcelas pelas faturas montadas (`parcelasNoCartao`), as mesmas da
+    tela do cartão: o vencimento é o da fatura real (dia 12 no Inter, não o 10
+    padrão da conta), a parcela é paga quando a montagem casou o pagamento
+    (o Inter não manda `paidAt`), e a parcela prevista entra na lista e no total
 
 ## Backlog (planejado, **não** implementado)
 
@@ -239,14 +291,11 @@ Estes itens já apareceram como concluídos neste documento sem existirem no có
 
 | Item | Situação |
 |---|---|
-| Modelo `Subscription` | Não existe no `schema.prisma` |
-| Sincronização periódica / polling | O sync é sempre manual, pelo botão do painel |
-| Detecção automática de recorrência | `isRecurring` é um checkbox manual na transação |
-| Assinaturas: total mensal e próximos vencimentos | Sem código |
-| Aba de Assinaturas | `PlanningPage` tem duas abas: orçamentos e metas |
-| Notificação de fatura próxima | Só há alertas de orçamento |
+| Modelo `Subscription` | Não existe no `schema.prisma`; as assinaturas são derivadas do extrato e confirmadas via `isRecurring` |
+| Sincronização em segundo plano no servidor | O app sincroniza ao abrir; com ele fechado, nada roda |
+| Descartar uma sugestão de assinatura | Só "confirmar"; uma sugestão errada continua aparecendo até a cobrança parar |
+| Pix do casal anterior a sessenta dias | O pareamento revisita só a janela recente |
 | Widget Pluggy Connect | Descartado: a conexão é feita colando o id do item do painel da Pluggy |
-| Dia de fechamento da fatura | Não guardado; `billMonth` derivado erra em um mês para compra pós-fechamento |
 | Parser de `"PARC 3/12"` na descrição | Só o `creditCardMetadata` preenche parcela hoje |
 | Conector que manda parcela mês a mês | O deslocamento `+(n-1)` assume que todas chegam juntas, como no Mercado Pago |
 | Parcela em lançamento manual | Os três campos só são escritos pelo sync, e a competência de lançamento manual é sempre a própria data |
@@ -254,7 +303,6 @@ Estes itens já apareceram como concluídos neste documento sem existirem no có
 | Pluggy Payments (ITP) | Poup lê; não inicia pagamento |
 | Conta conjunta: convite para não-usuário | Limitado a e-mail de usuário existente no app |
 | Conta conjunta: mais de dois membros na interface | UI desenhada para dois, e o convite agora recusa os dois lados cheios; o modelo continua sem teto |
-| Transferências intra-household em relatórios | Contadas duas vezes — como despesa de um e renda do outro — porque pareamento de transferência ainda é dentro da própria pessoa |
 | Papéis e permissões diferenciadas | Sem papéis; todos os membros têm permissões iguais no household |
 
 Outros pendentes conhecidos:

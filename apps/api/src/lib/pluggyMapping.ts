@@ -1,5 +1,22 @@
 import type { Account as PluggyAccount, Transaction as PluggyTransaction } from "pluggy-sdk";
 import { proximoDiaUtil } from "./diasUteis";
+import { competenciaDoCartao, faturaDoDia } from "./cartao";
+
+/**
+ * O calendario do cartao, quando a conta o conhece. Usado so onde o conector
+ * nao disse em que fatura a linha cai: o `billForecastDate` da Pluggy, quando
+ * vem, continua mandando.
+ */
+export interface CalendarioDoCartao {
+  diaFechamento: number;
+  diaVencimento: number;
+  /**
+   * O mes de vencimento ("YYYY-MM") de cada fatura que a instituicao ja
+   * informou, por `pluggyBillId`. Linha vinculada a uma delas cai nela — e
+   * fato, e vence o `billForecastDate` do conector, que no Inter discorda.
+   */
+  mesPorFatura?: Map<string, string>;
+}
 
 /**
  * O que a Pluggy manda, traduzido — e nada mais.
@@ -110,7 +127,14 @@ export function mesDaFatura(
    * parcelas dela. E o que revela se `data` ja andou sozinha (ver
    * `mesesAndados`). Ausente, o deslocamento antigo vale inteiro.
    */
-  purchaseDate?: Date | null
+  purchaseDate?: Date | null,
+  /**
+   * Sem `billForecastDate`, o fechamento decide: compra antes dele cai na
+   * fatura aberta, compra depois cai na seguinte. Sem calendario, o palpite
+   * antigo — o mes seguinte ao da transacao — que erra em um mes para a compra
+   * feita depois do fechamento.
+   */
+  calendario?: CalendarioDoCartao | null
 ): string {
   let ano: number;
   let mes: number; // 1-based
@@ -128,6 +152,12 @@ export function mesDaFatura(
 
   if (billForecastDate && /^\d{4}-(0[1-9]|1[0-2])$/.test(billForecastDate)) {
     const [a, m] = billForecastDate.split("-").map(Number);
+    ano = a;
+    mes = m;
+  } else if (calendario) {
+    const [a, m] = faturaDoDia(data, calendario.diaFechamento, calendario.diaVencimento)
+      .split("-")
+      .map(Number);
     ano = a;
     mes = m;
   } else {
@@ -264,14 +294,22 @@ export function ancorasDeCompra(parcelas: ParcelaConhecida[]): Map<string, strin
 export function dadosDeParcela(
   pTx: Pick<PluggyTransaction, "date" | "creditCardMetadata">,
   /** O mes da parcela 1 desta compra, quando conhecido. Ver `ancorasDeCompra`. */
-  ancora?: string | null
+  ancora?: string | null,
+  /**
+   * Presente so em conta de cartao. E o que da fatura a uma linha de cartao que
+   * chegou sem `creditCardMetadata` — sem ele, a compra pesava no dia em que
+   * foi feita, e nao na fatura em que vai ser cobrada.
+   */
+  calendario?: CalendarioDoCartao | null
 ): DadosDeParcela {
   const meta = pTx.creditCardMetadata;
   if (!meta) {
     return {
       installmentIndex: null,
       installmentTotal: null,
-      billMonth: null,
+      billMonth: calendario
+        ? faturaDoDia(new Date(pTx.date), calendario.diaFechamento, calendario.diaVencimento)
+        : null,
       pluggyBillId: null,
     };
   }
@@ -289,7 +327,8 @@ export function dadosDeParcela(
     indice,
     pluggyBillId !== null,
     ancora,
-    meta.purchaseDate ? new Date(meta.purchaseDate) : null
+    meta.purchaseDate ? new Date(meta.purchaseDate) : null,
+    calendario
   );
 
   return indice === null
@@ -342,17 +381,21 @@ export function diaDeVencimentoInicial(pAccount: Pick<PluggyAccount, "creditData
 }
 
 /**
- * O mes em que a transacao conta, como data — sempre o primeiro dia dele.
+ * O mes em que a transacao conta.
  *
- * Transacao de cartao conta no mes da fatura: e la que a despesa pesa no
- * orcamento. Todo o resto conta no proprio dia.
- *
- * Fixar o dia 1 nao e detalhe: e o que mantem a coluna independente do dia de
- * vencimento do cartao. Guardasse o vencimento, mudar `creditCardDueDay`
- * exigiria reescrever a competencia de todas as parcelas.
+ * Transacao de cartao (a que tem `billMonth`) conta no mes da compra, e cada
+ * parcela no mes seguinte ao da anterior — ver `competenciaDoCartao`. Ela nao
+ * conta no mes da fatura: a fatura ja tem tela propria, e contar ali repetia no
+ * painel de um mes que nem comecou o que "Proximas faturas" ja mostra. Todo o
+ * resto conta no proprio dia.
  */
-export function competenciaDaTransacao(date: Date, billMonth: string | null): Date {
-  if (!billMonth || !/^\d{4}-(0[1-9]|1[0-2])$/.test(billMonth)) return date;
-  const [ano, mes] = billMonth.split("-").map(Number);
-  return new Date(Date.UTC(ano, mes - 1, 1));
+export function competenciaDaTransacao(linha: {
+  date: Date;
+  billMonth: string | null;
+  purchaseDate?: Date | null;
+  installmentIndex?: number | null;
+  installmentTotal?: number | null;
+}): Date {
+  if (!linha.billMonth) return linha.date;
+  return competenciaDoCartao(linha);
 }

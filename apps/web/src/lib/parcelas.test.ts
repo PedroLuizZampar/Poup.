@@ -62,4 +62,15 @@ describe("descricaoDaParcela", () => {
       descricaoDaParcela({ status: "OPEN", dueDate: "2026-09-10T00:00:00.000Z", paidAt: null })
     ).toBe("vence 10/09/2026");
   });
+
+  it("a parcela prevista diz que e previsao", () => {
+    expect(
+      descricaoDaParcela({
+        status: "FORECAST",
+        dueDate: "2026-12-14T00:00:00.000Z",
+        paidAt: null,
+        projected: true,
+      })
+    ).toBe("prevista · vence 14/12/2026");
+  });
 });

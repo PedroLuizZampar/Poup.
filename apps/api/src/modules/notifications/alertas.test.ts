@@ -18,6 +18,8 @@ vi.mock("../../prisma", () => ({
   },
 }));
 vi.mock("../budgets/budgets.service", () => ({ listBudgets }));
+// Os cartoes tem teste proprio (`alertasDoCartao.test.ts`); aqui, nenhum.
+vi.mock("../cards/cards.service", () => ({ listCards: vi.fn(async () => []) }));
 
 const { generateAutomaticAlerts } = await import("./notifications.service");
 

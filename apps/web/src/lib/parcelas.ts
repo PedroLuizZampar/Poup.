@@ -14,8 +14,14 @@ import { formatDate } from "./format";
  * pagamento.
  */
 export function descricaoDaParcela(
-  parcela: Pick<InstallmentDTO, "status" | "dueDate" | "paidAt">
+  parcela: Pick<InstallmentDTO, "status" | "dueDate" | "paidAt"> & { projected?: boolean }
 ): string {
+  // A parcela que o banco ja cobra mas o conector ainda nao mandou: diz que e
+  // previsao, para ninguem procurar por ela na fatura e nao achar.
+  if (parcela.projected) {
+    return parcela.dueDate ? `prevista · vence ${formatDate(parcela.dueDate)}` : "prevista";
+  }
+
   if (parcela.status === "PAID") {
     return parcela.paidAt ? `paga em ${formatDate(parcela.paidAt)}` : "paga";
   }

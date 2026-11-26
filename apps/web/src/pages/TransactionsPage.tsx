@@ -168,6 +168,9 @@ export function TransactionsPage() {
           categoryId: actualCatId,
           uncategorized: isUncat || undefined,
           accountId: accountFilter === "ALL" ? undefined : accountFilter,
+          // O pagamento da fatura mora na tela do cartão; aqui ele só repetiria
+          // as compras do cartão, que já estão na lista.
+          excludeBillPayments: true,
           owner: ownerParaQuery(membros, ownerFilter),
           startDate: dateRangeInvalid ? undefined : startDate || undefined,
           endDate: dateRangeInvalid ? undefined : endDate || undefined,

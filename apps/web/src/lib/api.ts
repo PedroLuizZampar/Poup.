@@ -33,6 +33,9 @@ import type {
   CompensationDetailResponse,
   HouseholdStateDTO,
   HouseholdInviteDTO,
+  CreditCardDTO,
+  CreditCardDetailDTO,
+  ProjectionDTO,
 } from "@poup/shared";
 
 /**
@@ -221,6 +224,35 @@ export async function updateAccount(id: string, data: UpdateAccountRequest): Pro
     body: JSON.stringify(data),
   });
   return res.account;
+}
+
+// ==========================================
+// CARDS
+// ==========================================
+export async function fetchCards(): Promise<CreditCardDTO[]> {
+  const res = await request<{ cards: CreditCardDTO[] }>("/cards");
+  return res.cards;
+}
+
+/** Sem `month`, a fatura aberta. */
+export async function fetchCardDetail(accountId: string, month?: string): Promise<CreditCardDetailDTO> {
+  const query = month ? `?month=${encodeURIComponent(month)}` : "";
+  return request<CreditCardDetailDTO>(`/cards/${encodeURIComponent(accountId)}${query}`);
+}
+
+// ==========================================
+// PROJECTION
+// ==========================================
+/** Sem `month`, o proximo mes. */
+/** Sem `month`, o proximo mes. `owner` filtra um membro, como no relatorio. */
+export async function fetchProjection(
+  params: { month?: string; owner?: string } = {}
+): Promise<ProjectionDTO> {
+  const query = new URLSearchParams();
+  if (params.month) query.set("month", params.month);
+  if (params.owner) query.set("owner", params.owner);
+  const qs = query.toString();
+  return request<ProjectionDTO>(`/projection${qs ? `?${qs}` : ""}`);
 }
 
 // ==========================================

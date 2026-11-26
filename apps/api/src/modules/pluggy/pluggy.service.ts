@@ -26,10 +26,15 @@ import {
   dadosDeParcela,
   diaDeVencimentoInicial,
   sinalDaTransacao,
+  type CalendarioDoCartao,
   valorAbsoluto,
 } from "../../lib/pluggyMapping";
 import { purchaseKeyDe } from "../../lib/purchaseKey";
-import { processNewTransactions } from "../categorization/categorization.service";
+import { chaveDoMes, diaDeFechamentoEfetivo, diaDeFechamentoInicial } from "../../lib/cartao";
+import {
+  parearTransferenciasDoCasal,
+  processNewTransactions,
+} from "../categorization/categorization.service";
 import type { ProcessResult } from "../categorization/categorization.service";
 
 /**
@@ -58,6 +63,7 @@ function toItemDTO(item: Item): ItemDTO {
     status: item.status,
     lastSyncedAt: item.lastSyncedAt?.toISOString() ?? null,
     hasPendingSync: item.hasPendingSync,
+    ownerUserId: item.userId,
     createdAt: item.createdAt.toISOString(),
   };
 }
@@ -256,6 +262,77 @@ export function dataInicialDaBusca(
 }
 
 /**
+ * O calendario de uma conta, se ela e cartao — pelo tipo **efetivo**, porque e
+ * o que a tela mostra: quem rotulou a conta como cartao a mao espera que ela se
+ * comporte como um.
+ *
+ * Sem dia de fechamento guardado, vale a estimativa de uma semana antes do
+ * vencimento. E palpite, mas um palpite melhor que o antigo "mes seguinte ao
+ * da compra", que errava toda compra feita nos dias entre o fechamento e a
+ * virada do mes.
+ */
+export function calendarioDaConta(
+  conta: {
+    type: AccountType;
+    customType: AccountType | null;
+    creditCardDueDay: number | null;
+    creditCardClosingDay: number | null;
+  },
+  /**
+   * As faturas que a instituicao ja informou. A mais recente decide os dias —
+   * e fato, e o Inter, que nao manda `creditData`, deixava a conta com o
+   * vencimento padrao (10) quando a fatura real vence dia 12.
+   */
+  faturas: { pluggyBillId: string; dueDate: Date; closingDate: Date | null }[] = []
+): CalendarioDoCartao | null {
+  if ((conta.customType ?? conta.type) !== AccountType.CREDIT) return null;
+
+  const mesPorFatura = new Map(faturas.map((f) => [f.pluggyBillId, chaveDoMes(f.dueDate)] as const));
+  const maisRecente = [...faturas]
+    .filter((f) => f.closingDate)
+    .sort((a, b) => b.dueDate.getTime() - a.dueDate.getTime())[0];
+
+  if (maisRecente) {
+    return {
+      diaFechamento: maisRecente.closingDate!.getUTCDate(),
+      diaVencimento: maisRecente.dueDate.getUTCDate(),
+      mesPorFatura,
+    };
+  }
+
+  if (conta.creditCardDueDay == null) return null;
+  const { dia } = diaDeFechamentoEfetivo(conta.creditCardClosingDay, conta.creditCardDueDay);
+  return { diaFechamento: dia, diaVencimento: conta.creditCardDueDay, mesPorFatura };
+}
+
+/** O calendario da conta com as faturas dela, lidas do banco. */
+async function calendarioComFaturas(conta: Parameters<typeof calendarioDaConta>[0] & { id: string }) {
+  if ((conta.customType ?? conta.type) !== AccountType.CREDIT) return null;
+  const faturas = await prisma.creditCardBill.findMany({
+    where: { accountId: conta.id },
+    select: { pluggyBillId: true, dueDate: true, closingDate: true },
+  });
+  return calendarioDaConta(conta, faturas);
+}
+
+/**
+ * O limite e o pagamento minimo que a Pluggy manda no `creditData`.
+ *
+ * Reescritos a cada sync, inclusive para nulo: limite que o conector deixou de
+ * informar nao pode ficar parado no valor de meses atras, fingindo ser de hoje.
+ */
+function dadosDeCredito(pAccount: PluggyAccount) {
+  const decimal = (valor: number | null | undefined) =>
+    typeof valor === "number" && Number.isFinite(valor) ? new Prisma.Decimal(valor) : null;
+  const credito = pAccount.creditData;
+  return {
+    creditLimit: decimal(credito?.creditLimit),
+    availableCreditLimit: decimal(credito?.availableCreditLimit),
+    minimumPayment: decimal(credito?.minimumPayment),
+  };
+}
+
+/**
  * Os campos de uma transacao da Pluggy, do jeito que vao para o banco.
  *
  * Existe como funcao porque o sync e o reparo precisam do **mesmo** calculo: foi
@@ -272,7 +349,9 @@ export function camposDaTransacao(
    * e ora "a fatura da primeira" — e o app não tem como saber qual dos dois
    * olhando uma linha isolada.
    */
-  ancoras?: Map<string, string>
+  ancoras?: Map<string, string>,
+  /** O fechamento e o vencimento da conta, quando ela e cartao. */
+  calendario?: CalendarioDoCartao | null
 ) {
   const purchaseDate = pTx.creditCardMetadata?.purchaseDate
     ? new Date(pTx.creditCardMetadata.purchaseDate)
@@ -287,7 +366,7 @@ export function camposDaTransacao(
   // A chave primeiro, e sem âncora nenhuma: ela não depende do mês de fatura, e
   // é justamente ela que encontra a âncora. Inverter os dois deixaria a
   // dependência circular.
-  const semAncora = dadosDeParcela(pTx);
+  const semAncora = dadosDeParcela(pTx, null, calendario);
   const purchaseKey = purchaseKeyDe({
     accountId,
     date,
@@ -298,7 +377,13 @@ export function camposDaTransacao(
   });
 
   const ancora = purchaseKey ? ancoras?.get(purchaseKey) ?? null : null;
-  const parcela = ancora ? dadosDeParcela(pTx, ancora) : semAncora;
+  const prevista = ancora ? dadosDeParcela(pTx, ancora, calendario) : semAncora;
+
+  // Linha ja vinculada a uma fatura que o app conhece: o mes e o da fatura.
+  const daFatura = prevista.pluggyBillId
+    ? calendario?.mesPorFatura?.get(prevista.pluggyBillId)
+    : undefined;
+  const parcela = daFatura ? { ...prevista, billMonth: daFatura } : prevista;
 
   return {
     description,
@@ -309,8 +394,15 @@ export function camposDaTransacao(
     date,
     accountId,
     ...parcela,
-    // Onde a despesa pesa. Para cartão é o mês da fatura, e não o dia da compra.
-    competenceDate: competenciaDaTransacao(date, parcela.billMonth),
+    // Onde a despesa pesa. No cartão é o mês da compra (cada parcela no seu
+    // mês), e não o da fatura: a fatura tem tela própria.
+    competenceDate: competenciaDaTransacao({
+      date,
+      purchaseDate,
+      billMonth: parcela.billMonth,
+      installmentIndex: parcela.installmentIndex,
+      installmentTotal: parcela.installmentTotal,
+    }),
     purchaseDate,
     purchaseKey,
   };
@@ -425,6 +517,7 @@ async function sincronizarTransacoesDaConta(
   userId: string,
   accountId: string,
   pluggyAccountId: string,
+  calendario: CalendarioDoCartao | null,
   dateFrom?: string
 ): Promise<ContaSincronizada> {
   const transactions: PluggyTransaction[] = await client
@@ -457,14 +550,14 @@ async function sincronizarTransacoesDaConta(
   // únicas que provam em que mês a compra ancora. A segunda usa isso.
   const ancoras = await ancorasDaConta(
     accountId,
-    transactions.map((pTx) => camposDaTransacao(pTx, accountId))
+    transactions.map((pTx) => camposDaTransacao(pTx, accountId, undefined, calendario))
   );
 
   const novas: Prisma.TransactionCreateManyInput[] = [];
   const alteracoes: Prisma.PrismaPromise<unknown>[] = [];
 
   for (const pTx of transactions) {
-    const campos = camposDaTransacao(pTx, accountId, ancoras);
+    const campos = camposDaTransacao(pTx, accountId, ancoras, calendario);
     const existente = existentePorPluggyId.get(pTx.id);
 
     if (!existente) {
@@ -578,6 +671,7 @@ export async function syncItem(scope: Scope, item: SyncableItem): Promise<SyncRe
         name: formatAccountName(pAccount, accountInstitution),
         type: tipoDaConta,
         balance: new Prisma.Decimal(pAccount.balance ?? 0),
+        ...dadosDeCredito(pAccount),
         institutionName: accountInstitution,
         itemId: itemRecord.id,
         lastSyncedAt: new Date(),
@@ -591,6 +685,7 @@ export async function syncItem(scope: Scope, item: SyncableItem): Promise<SyncRe
         name: formatAccountName(pAccount, accountInstitution),
         type: tipoDaConta,
         balance: new Prisma.Decimal(pAccount.balance ?? 0),
+        ...dadosDeCredito(pAccount),
         institutionName: accountInstitution,
         lastSyncedAt: new Date(),
         // Poupança é reserva, não é o que se pode gastar hoje: nasce fora dos
@@ -598,6 +693,7 @@ export async function syncItem(scope: Scope, item: SyncableItem): Promise<SyncRe
         excludedFromBalance: tipoDaConta === AccountType.SAVINGS,
         ...(tipoDaConta === AccountType.CREDIT && {
           creditCardDueDay: diaDeVencimentoInicial(pAccount),
+          creditCardClosingDay: diaDeFechamentoInicial(pAccount),
         }),
       },
     });
@@ -611,6 +707,14 @@ export async function syncItem(scope: Scope, item: SyncableItem): Promise<SyncRe
         where: { id: accountRecord.id, creditCardDueDay: null },
         data: { creditCardDueDay: diaDeVencimentoInicial(pAccount) },
       });
+      // Mesma regra para o fechamento: preenche o vazio, nunca reescreve.
+      const fechamento = diaDeFechamentoInicial(pAccount);
+      if (fechamento !== null) {
+        await prisma.account.updateMany({
+          where: { id: accountRecord.id, creditCardClosingDay: null },
+          data: { creditCardClosingDay: fechamento },
+        });
+      }
     }
 
     // Fatura só existe em conta de crédito, e é uma chamada a mais por conta:
@@ -632,11 +736,19 @@ export async function syncItem(scope: Scope, item: SyncableItem): Promise<SyncRe
       select: { date: true },
     });
 
+    // Relido depois dos `updateMany` acima: e o dia que eles acabaram de
+    // preencher que decide a fatura das compras sem previsao do conector.
+    const contaAtual = await prisma.account.findUniqueOrThrow({
+      where: { id: accountRecord.id },
+      select: { id: true, type: true, customType: true, creditCardDueDay: true, creditCardClosingDay: true },
+    });
+
     const importadas = await sincronizarTransacoesDaConta(
       client,
       userId,
       accountRecord.id,
       pAccount.id,
+      await calendarioComFaturas(contaAtual),
       dataInicialDaBusca(maisRecente?.date)
     );
 
@@ -645,6 +757,13 @@ export async function syncItem(scope: Scope, item: SyncableItem): Promise<SyncRe
   }
 
   const review = await processNewTransactions(scope, idsNovos);
+
+  // O Pix entre os membros do espaco. Melhoria, nao requisito: falhar aqui nao
+  // desfaz o que o sync ja gravou.
+  review.transfers += await parearTransferenciasDoCasal(scope).catch((err: any) => {
+    console.warn(`Erro ao parear transferências do casal:`, err?.message || err);
+    return 0;
+  });
 
   // Depois de tudo importado: as duas pontas de um pagamento moram em contas
   // diferentes — de membros diferentes, até — e podem ter chegado em
@@ -818,7 +937,14 @@ export async function backfillAccount(
   const userId = scope.userId;
   const account = await prisma.account.findFirst({
     where: { id: accountId, userId },
-    select: { id: true, pluggyAccountId: true, type: true },
+    select: {
+      id: true,
+      pluggyAccountId: true,
+      type: true,
+      customType: true,
+      creditCardDueDay: true,
+      creditCardClosingDay: true,
+    },
   });
 
   // O par (id, userId) é o que prova posse. Id sozinho não prova nada.
@@ -846,10 +972,16 @@ export async function backfillAccount(
     client,
     userId,
     account.id,
-    account.pluggyAccountId
+    account.pluggyAccountId,
+    await calendarioComFaturas(account)
   );
 
   const review = await processNewTransactions(scope, importadas.criadas);
+
+  review.transfers += await parearTransferenciasDoCasal(scope).catch((err: any) => {
+    console.warn(`Erro ao parear transferências do casal:`, err?.message || err);
+    return 0;
+  });
 
   await reconhecerPagamentos(scope).catch((err: any) => {
     // Reconhecimento é melhoria, não requisito: falhar aqui não pode desfazer
@@ -885,7 +1017,13 @@ export async function sincronizarPorIds(
 
   const account = await prisma.account.findFirst({
     where: { pluggyAccountId, userId },
-    select: { id: true },
+    select: {
+      id: true,
+      type: true,
+      customType: true,
+      creditCardDueDay: true,
+      creditCardClosingDay: true,
+    },
   });
 
   // Conta de outro usuário, ou que o app não conhece: nada a fazer, e sem erro
@@ -893,6 +1031,7 @@ export async function sincronizarPorIds(
   if (!account) return 0;
 
   const client = await getPluggyClientForUser(userId);
+  const calendario = await calendarioComFaturas(account);
 
   // `emLotes` usa LOTE = 500, que é exatamente o teto de ids por requisição do
   // SDK — serve aqui sem ajuste. Dentro do lote ainda há paginação: o cursor é
@@ -930,7 +1069,7 @@ export async function sincronizarPorIds(
   // ancora. As do banco bastam aqui — o lote do webhook é pequeno por natureza.
   const ancoras = await ancorasDaConta(
     account.id,
-    transactions.map((pTx) => camposDaTransacao(pTx, account.id))
+    transactions.map((pTx) => camposDaTransacao(pTx, account.id, undefined, calendario))
   );
 
   const alteracoes: Prisma.PrismaPromise<unknown>[] = [];
@@ -939,7 +1078,7 @@ export async function sincronizarPorIds(
     const existente = existentePorPluggyId.get(pTx.id);
     if (!existente) continue;
 
-    const campos = camposDaTransacao(pTx, account.id, ancoras);
+    const campos = camposDaTransacao(pTx, account.id, ancoras, calendario);
     if (naoMudou(existente, campos)) continue;
 
     alteracoes.push(prisma.transaction.update({ where: { id: existente.id }, data: campos }));

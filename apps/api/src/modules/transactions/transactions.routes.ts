@@ -66,6 +66,9 @@ const queryFilterSchema = z.object({
   // O seletor de pessoa da tela. Quem valida se o id pertence ao espaco e o
   // `ownerIds`, la na service — aqui e so mais um filtro de query.
   owner: z.string().optional(),
+  excludeBillPayments: z
+    .preprocess((val) => val === "true" || val === true, z.boolean())
+    .optional(),
 });
 
 transactionsRouter.get(

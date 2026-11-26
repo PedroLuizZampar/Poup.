@@ -188,34 +188,50 @@ model Item {
 }
 
 model Account {
-  id                  String       @id @default(uuid())
-  userId              String
-  itemId              String?
-  pluggyAccountId     String?      @unique
-  name                String
+  id                   String       @id @default(uuid())
+  userId               String
+  itemId               String?
+  pluggyAccountId      String?      @unique
+  name                 String
   /// Nome dado pelo usuário. Tem precedência sobre `name`, que o sync reescreve
   /// a cada atualização a partir dos dados da Pluggy.
-  customName          String?
-  type                AccountType
-  balance             Decimal      @default(0) @db.Decimal(14, 2)
+  customName           String?
+  type                 AccountType
+  balance              Decimal      @default(0) @db.Decimal(14, 2)
   /// Preferência de exibição: a conta sai dos cards de saldo do Dashboard e
   /// continua valendo em transações, relatórios e orçamentos.
-  excludedFromBalance Boolean      @default(false)
+  excludedFromBalance  Boolean      @default(false)
   /// Tipo escolhido pelo usuario. Tem precedencia sobre `type`, que o sync
   /// reescreve a cada atualizacao a partir do que a Pluggy derivou. Mesma
   /// divisao de `name`/`customName`: o sync escreve uma coluna e nunca a outra.
-  customType          AccountType?
+  customType           AccountType?
   /// Dia do mes em que a fatura do cartao vence, 1 a 31. Semeado do
   /// `creditData.balanceDueDate` da Pluggy no primeiro contato e, dali em
   /// diante, so o usuario muda. E o que transforma o mes da fatura de uma
   /// parcela (`Transaction.billMonth`) numa data de vencimento — por isso mora
   /// na conta, e nao repetido em cada transacao: corrigir o dia aqui conserta
   /// todas as parcelas de uma vez.
-  creditCardDueDay    Int?
-  institutionName     String?
-  lastSyncedAt        DateTime?
-  createdAt           DateTime     @default(now())
-  updatedAt           DateTime     @updatedAt
+  creditCardDueDay     Int?
+  /// Dia do mes em que a fatura fecha, 1 a 31. Mesma divisao do vencimento:
+  /// semeado do `creditData.balanceCloseDate` da Pluggy e, dali em diante, so o
+  /// usuario muda. E o que diz qual fatura esta aberta hoje e em que fatura cai
+  /// a compra de um conector que nao manda `billForecastDate`.
+  creditCardClosingDay Int?
+  /// Limite total do cartao, como a instituicao informa. O sync reescreve a
+  /// cada atualizacao; nulo quando o conector nao manda.
+  creditLimit          Decimal?     @db.Decimal(14, 2)
+  /// Limite ainda livre, como a instituicao informa. Ja desconta as parcelas
+  /// futuras — e por isso nao e "limite menos fatura atual".
+  availableCreditLimit Decimal?     @db.Decimal(14, 2)
+  /// Pagamento minimo da fatura corrente, quando a instituicao informa.
+  minimumPayment       Decimal?     @db.Decimal(14, 2)
+  /// Limite digitado pelo usuario. Tem precedencia sobre `creditLimit`, e e o
+  /// unico caminho para um conector que nao informa limite nenhum.
+  customCreditLimit    Decimal?     @db.Decimal(14, 2)
+  institutionName      String?
+  lastSyncedAt         DateTime?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
 
   user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   item            Item?            @relation(fields: [itemId], references: [id], onDelete: SetNull)
@@ -304,8 +320,10 @@ model Transaction {
   /// transacao. Nulo fora de cartao de credito.
   billMonth           String?
   /// O mes em que a transacao **conta** — o 1o dia dele, sempre. Igual a `date`
-  /// para quase tudo; para transacao de cartao e o mes da fatura, porque e la
-  /// que a despesa pesa no orcamento, e nao no dia da compra.
+  /// para quase tudo; para transacao de cartao e o mes da compra, e cada
+  /// parcela no mes seguinte ao da anterior (ver `competenciaDoCartao`). Nao e
+  /// o mes da fatura: a fatura tem tela propria, e contar ali repetia no painel
+  /// de um mes que nem comecou o que "Proximas faturas" ja mostra.
   ///
   /// Guarda o primeiro dia do mes, e nao o vencimento, de proposito: assim a
   /// coluna nao depende de `Account.creditCardDueDay`, e mudar o dia do cartao

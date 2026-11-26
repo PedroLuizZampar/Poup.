@@ -22,6 +22,10 @@ import { statusDaParcela } from "../../lib/statusDaParcela";
 import { buscarEmLotes } from "../../lib/lotes";
 import { reopenPendingSuggestion } from "../categorization/categorization.service";
 import { resolveAccountName } from "../accounts/accounts.service";
+// Ciclo de proposito: o cartao formata as linhas com este arquivo, e este pede
+// ao cartao a situacao das parcelas. Os dois lados so se usam dentro de
+// funcoes, nunca no carregamento do modulo.
+import { parcelasNoCartao } from "../cards/cards.service";
 
 export { AccountNotFoundError, CategoryNotFoundError, TransactionNotFoundError };
 
@@ -44,6 +48,13 @@ export interface TransactionFilters {
    * quem valida se o id pertence ao espaço é o `ownerIds`, nunca este arquivo.
    */
   owner?: string;
+  /**
+   * Deixa de fora o pagamento de fatura — as duas pontas: o débito na conta
+   * corrente e o crédito no cartão. A lista de transações usa: o pagamento
+   * mora na tela do cartão, e na lista ele só repetiria as compras que já
+   * estão lá.
+   */
+  excludeBillPayments?: boolean;
 }
 
 export interface CreateTransactionInput {
@@ -176,6 +187,20 @@ export async function listTransactions(
 
   if (filters.type) {
     where.type = filters.type as PrismaTransactionType;
+  }
+
+  if (filters.excludeBillPayments && !filters.categoryId && !filters.uncategorized) {
+    const systemIds = await ensureSystemCategories(prisma, scope.householdId);
+    // Com o `null` explícito: `categoryId <> X` dá NULL na linha sem
+    // categoria, e o SQL a descartaria junto.
+    where.AND = [
+      {
+        OR: [
+          { categoryId: null },
+          { categoryId: { not: systemIds[SystemCategoryKey.BILL_PAYMENT] } },
+        ],
+      },
+    ];
   }
 
   // `amount` é sempre positivo — o sinal mora em `type`. Faixa de valor é,
@@ -402,6 +427,11 @@ export async function listInstallments(
     orderBy: [{ installmentIndex: "asc" }, { competenceDate: "asc" }],
   });
 
+  // No cartao, a lista segue as faturas montadas: as mesmas datas, os mesmos
+  // pagamentos e as mesmas parcelas previstas que a tela do cartao mostra.
+  const doCartao = rows.length > 0 ? await parcelasNoCartao(scope, rows[0].accountId, rows) : null;
+  if (doCartao) return montarParcelasDoCartao(rows, doCartao);
+
   // As faturas das parcelas, numa consulta so. So aqui, e nao no
   // `formatTransactionDTO` de toda listagem: a pergunta "esta paga?" e do
   // detalhe da compra, e a lista do mes pagaria o join sem usar a resposta.
@@ -427,15 +457,21 @@ export async function listInstallments(
       ...formatTransactionDTO(row),
       status,
       paidAt: status === "PAID" ? fatura!.paidAt!.toISOString() : null,
+      projected: false,
     };
   });
 
-  // A soma das parcelas que existem, e nao `creditCardMetadata.totalAmount`: se
-  // o historico so trouxe seis das dez, o total tem de dizer seis — um numero
-  // que nao bate com as linhas exibidas e pior que numero nenhum.
-  const total = Number(
-    installments.reduce((soma, t) => soma + t.amount, 0).toFixed(2)
-  );
+  return comTotais(installments);
+}
+
+/**
+ * A soma das parcelas exibidas, e nao `creditCardMetadata.totalAmount`: se o
+ * historico so trouxe seis das dez, o total tem de dizer seis — um numero que
+ * nao bate com as linhas exibidas e pior que numero nenhum. A parcela prevista
+ * entra porque aparece na lista.
+ */
+function comTotais(installments: InstallmentDTO[]): InstallmentsResponse {
+  const total = Number(installments.reduce((soma, t) => soma + t.amount, 0).toFixed(2));
 
   const paidTotal = Number(
     installments
@@ -445,4 +481,38 @@ export async function listInstallments(
   );
 
   return { installments, total, paidTotal };
+}
+
+/** As parcelas de uma compra no cartao: as que existem e as previstas. */
+function montarParcelasDoCartao(
+  rows: Parameters<typeof formatTransactionDTO>[0][],
+  doCartao: NonNullable<Awaited<ReturnType<typeof parcelasNoCartao>>>
+): InstallmentsResponse {
+  const existentes: InstallmentDTO[] = rows.map((row) => {
+    const situacao = doCartao.porId.get(row.id)!;
+    return { ...formatTransactionDTO(row), ...situacao, projected: false };
+  });
+
+  // A prevista copia da maior parcela conhecida o que e da compra (descricao,
+  // conta, categoria, dono) e traz o resto da previsao.
+  const maior = rows.reduce((a, b) => ((b.installmentIndex ?? 0) > (a.installmentIndex ?? 0) ? b : a));
+  const previstas: InstallmentDTO[] = doCartao.previstas.map((p) => ({
+    ...formatTransactionDTO(maior),
+    id: `prevista-${maior.id}-${p.installmentIndex}`,
+    amount: p.amount,
+    note: null,
+    installmentIndex: p.installmentIndex,
+    installmentTotal: p.installmentTotal,
+    competenceDate: `${p.competenceMonth}-01T00:00:00.000Z`,
+    compensationId: null,
+    status: p.status,
+    dueDate: p.dueDate,
+    paidAt: p.paidAt,
+    projected: true,
+  }));
+
+  const installments = [...existentes, ...previstas].sort(
+    (a, b) => (a.installmentIndex ?? 0) - (b.installmentIndex ?? 0)
+  );
+  return comTotais(installments);
 }

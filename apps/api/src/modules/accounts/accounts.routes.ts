@@ -31,6 +31,19 @@ const updateAccountSchema = z.object({
     .max(31, "O dia de vencimento vai de 1 a 31")
     .nullable()
     .optional(),
+  creditCardClosingDay: z
+    .number()
+    .int("O dia de fechamento tem de ser um número inteiro")
+    .min(1, "O dia de fechamento vai de 1 a 31")
+    .max(31, "O dia de fechamento vai de 1 a 31")
+    .nullable()
+    .optional(),
+  customCreditLimit: z
+    .number()
+    .positive("O limite tem de ser maior que zero")
+    .max(10_000_000, "Limite alto demais")
+    .nullable()
+    .optional(),
 });
 
 accountsRouter.get(
