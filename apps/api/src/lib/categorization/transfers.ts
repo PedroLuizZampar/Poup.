@@ -9,11 +9,14 @@
  * Cartão de crédito fica de fora por inteiro: aquilo é pagamento de fatura, e
  * tem dono próprio (`reconhecerPagamentos`).
  *
- * O caso que quebra a intuição é a poupança: depositar 100 na poupança aparece
- * como saída de 100 nas DUAS pontas, porque o extrato da poupança registra a
- * aplicação como débito. Por isso "mesmo sinal" é aceito — mas só quando uma das
- * contas é de poupança ou investimento. Entre duas contas correntes, duas
- * despesas de mesmo valor no mesmo dia são só duas despesas.
+ * O caso que quebra a intuição é a poupança: o extrato da poupança do Inter
+ * registra a aplicação como débito, e depositar 100 chegava como saída de 100
+ * nas DUAS pontas. O sync hoje corrige o sinal da poupança (`direcaoNaConta`),
+ * mas um conector que inverta de outro jeito, ou uma conta de investimento,
+ * ainda pode mandar as duas pontas com o mesmo sinal. Por isso "mesmo sinal"
+ * continua aceito — mas só quando uma das contas é de poupança ou
+ * investimento. Entre duas contas correntes, duas despesas de mesmo valor no
+ * mesmo dia são só duas despesas.
  */
 
 export const TRANSFER_WINDOW_DAYS = 3;

@@ -63,6 +63,39 @@ export function sinalDaTransacao(
   return (raw ?? 0) < 0 ? "EXPENSE" : "INCOME";
 }
 
+/** Sem acento e em caixa baixa, para casar "Aplicação" com "APLICACAO". */
+function semAcento(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+}
+
+/**
+ * A direcao do dinheiro do ponto de vista da conta em que a linha esta.
+ *
+ * O extrato da poupanca do Inter vem com o ponto de vista da conta corrente:
+ * "Aplicação Poupança" chega DEBIT e "Resgate Poupança" chega CREDIT. Na
+ * poupanca isso e o contrario do que aconteceu — aplicar e dinheiro entrando,
+ * resgatar e dinheiro saindo —, e a tela da poupanca mostrava o deposito como
+ * gasto.
+ *
+ * A correcao olha a descricao, e nao inverte a conta inteira as cegas: assim
+ * um conector que ja manda o sinal certo continua certo, e o que nao e
+ * aplicacao nem resgate (rendimento, tarifa) segue o `type` da Pluggy.
+ */
+export function direcaoNaConta(
+  tipoDaConta: string | null | undefined,
+  descricao: string,
+  sinal: "INCOME" | "EXPENSE"
+): "INCOME" | "EXPENSE" {
+  if (tipoDaConta !== "SAVINGS") return sinal;
+  const texto = semAcento(descricao);
+  if (/\baplic/.test(texto)) return "INCOME";
+  if (/\bresgat/.test(texto)) return "EXPENSE";
+  return sinal;
+}
+
 /** "YYYY-MM" a partir de um ano e um mes 1-based. */
 function chaveDeMes(ano: number, mes: number): string {
   return `${ano}-${String(mes).padStart(2, "0")}`;

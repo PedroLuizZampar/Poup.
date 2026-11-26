@@ -25,6 +25,7 @@ import {
   competenciaDaTransacao,
   dadosDeParcela,
   diaDeVencimentoInicial,
+  direcaoNaConta,
   sinalDaTransacao,
   type CalendarioDoCartao,
   valorAbsoluto,
@@ -351,7 +352,9 @@ export function camposDaTransacao(
    */
   ancoras?: Map<string, string>,
   /** O fechamento e o vencimento da conta, quando ela e cartao. */
-  calendario?: CalendarioDoCartao | null
+  calendario?: CalendarioDoCartao | null,
+  /** O tipo da conta: na poupanca, aplicacao e resgate chegam invertidos. */
+  tipoDaConta?: AccountType | null
 ) {
   const purchaseDate = pTx.creditCardMetadata?.purchaseDate
     ? new Date(pTx.creditCardMetadata.purchaseDate)
@@ -390,7 +393,12 @@ export function camposDaTransacao(
     amount: new Prisma.Decimal(valorAbsoluto(pTx.amount)),
     // O `type` da Pluggy manda. A versão antiga misturava `type` com o sinal
     // do valor, e num cartão isso invertia todo estorno.
-    type: sinalDaTransacao(pTx.type, pTx.amount) as TransactionType,
+    // Na poupanca, a descricao corrige o conector — ver `direcaoNaConta`.
+    type: direcaoNaConta(
+      tipoDaConta,
+      description,
+      sinalDaTransacao(pTx.type, pTx.amount)
+    ) as TransactionType,
     date,
     accountId,
     ...parcela,
@@ -518,6 +526,7 @@ async function sincronizarTransacoesDaConta(
   accountId: string,
   pluggyAccountId: string,
   calendario: CalendarioDoCartao | null,
+  tipoDaConta: AccountType,
   dateFrom?: string
 ): Promise<ContaSincronizada> {
   const transactions: PluggyTransaction[] = await client
@@ -550,14 +559,14 @@ async function sincronizarTransacoesDaConta(
   // únicas que provam em que mês a compra ancora. A segunda usa isso.
   const ancoras = await ancorasDaConta(
     accountId,
-    transactions.map((pTx) => camposDaTransacao(pTx, accountId, undefined, calendario))
+    transactions.map((pTx) => camposDaTransacao(pTx, accountId, undefined, calendario, tipoDaConta))
   );
 
   const novas: Prisma.TransactionCreateManyInput[] = [];
   const alteracoes: Prisma.PrismaPromise<unknown>[] = [];
 
   for (const pTx of transactions) {
-    const campos = camposDaTransacao(pTx, accountId, ancoras, calendario);
+    const campos = camposDaTransacao(pTx, accountId, ancoras, calendario, tipoDaConta);
     const existente = existentePorPluggyId.get(pTx.id);
 
     if (!existente) {
@@ -749,6 +758,7 @@ export async function syncItem(scope: Scope, item: SyncableItem): Promise<SyncRe
       accountRecord.id,
       pAccount.id,
       await calendarioComFaturas(contaAtual),
+      contaAtual.type,
       dataInicialDaBusca(maisRecente?.date)
     );
 
@@ -973,7 +983,8 @@ export async function backfillAccount(
     userId,
     account.id,
     account.pluggyAccountId,
-    await calendarioComFaturas(account)
+    await calendarioComFaturas(account),
+    account.type
   );
 
   const review = await processNewTransactions(scope, importadas.criadas);
@@ -1069,7 +1080,7 @@ export async function sincronizarPorIds(
   // ancora. As do banco bastam aqui — o lote do webhook é pequeno por natureza.
   const ancoras = await ancorasDaConta(
     account.id,
-    transactions.map((pTx) => camposDaTransacao(pTx, account.id, undefined, calendario))
+    transactions.map((pTx) => camposDaTransacao(pTx, account.id, undefined, calendario, account.type))
   );
 
   const alteracoes: Prisma.PrismaPromise<unknown>[] = [];
@@ -1078,7 +1089,7 @@ export async function sincronizarPorIds(
     const existente = existentePorPluggyId.get(pTx.id);
     if (!existente) continue;
 
-    const campos = camposDaTransacao(pTx, account.id, ancoras, calendario);
+    const campos = camposDaTransacao(pTx, account.id, ancoras, calendario, account.type);
     if (naoMudou(existente, campos)) continue;
 
     alteracoes.push(prisma.transaction.update({ where: { id: existente.id }, data: campos }));

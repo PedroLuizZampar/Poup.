@@ -133,4 +133,25 @@ describe("camposDaTransacao", () => {
 
     expect(Object.keys(campos)).not.toContain("compensationId");
   });
+  it("na poupança, aplicação entra e resgate sai", () => {
+    const linha = (description: string, type: "DEBIT" | "CREDIT") =>
+      ({
+        id: "ptx-2",
+        description,
+        amount: type === "DEBIT" ? -600 : 800,
+        type,
+        date: new Date("2026-11-20T00:00:00Z"),
+      }) as never;
+
+    expect(
+      camposDaTransacao(linha("Aplicação Poupança", "DEBIT"), "poup", undefined, null, "SAVINGS").type
+    ).toBe("INCOME");
+    expect(
+      camposDaTransacao(linha("Resgate Poupança", "CREDIT"), "poup", undefined, null, "SAVINGS").type
+    ).toBe("EXPENSE");
+    // A mesma descrição na conta corrente é o dinheiro saindo para a poupança.
+    expect(
+      camposDaTransacao(linha("Aplicação Poupança", "DEBIT"), "cc", undefined, null, "CHECKING").type
+    ).toBe("EXPENSE");
+  });
 });

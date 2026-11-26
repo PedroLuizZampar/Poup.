@@ -4,6 +4,7 @@ import {
   ancorasDeCompra,
   competenciaDaTransacao,
   dadosDeParcela,
+  direcaoNaConta,
   deslocarMes,
   diaDeVencimentoInicial,
   mesDaFatura,
@@ -51,6 +52,37 @@ describe("sinalDaTransacao", () => {
   it("zero sem type e receita, nao despesa", () => {
     // Arbitrario, mas precisa ser estavel: `0 < 0` e falso.
     expect(sinalDaTransacao(undefined, 0)).toBe("INCOME");
+  });
+});
+
+describe("direcaoNaConta", () => {
+  // O extrato da poupanca do Inter vem do ponto de vista da conta corrente:
+  // "Aplicacao Poupanca" chega DEBIT e "Resgate Poupanca" chega CREDIT. Na
+  // poupanca, aplicar e dinheiro entrando, e resgatar e dinheiro saindo.
+  it("aplicacao na poupanca e entrada, mesmo chegando como debito", () => {
+    expect(direcaoNaConta("SAVINGS", "Aplicação Poupança", "EXPENSE")).toBe("INCOME");
+  });
+
+  it("resgate da poupanca e saida, mesmo chegando como credito", () => {
+    expect(direcaoNaConta("SAVINGS", "Resgate Poupança", "INCOME")).toBe("EXPENSE");
+  });
+
+  it("nao desfaz um conector que ja manda o sinal certo", () => {
+    expect(direcaoNaConta("SAVINGS", "APLICACAO POUPANCA", "INCOME")).toBe("INCOME");
+    expect(direcaoNaConta("SAVINGS", "RESGATE POUP", "EXPENSE")).toBe("EXPENSE");
+  });
+
+  it("o que nao e aplicacao nem resgate segue o conector", () => {
+    expect(direcaoNaConta("SAVINGS", "Rendimento Poupança", "INCOME")).toBe("INCOME");
+    expect(direcaoNaConta("SAVINGS", "Tarifa", "EXPENSE")).toBe("EXPENSE");
+  });
+
+  // Na conta corrente, "Aplicacao Poupanca" e o dinheiro saindo para a
+  // poupanca: o debito ali esta certo e nao pode virar entrada.
+  it("fora da poupanca nada muda", () => {
+    expect(direcaoNaConta("CHECKING", "Aplicação Poupança", "EXPENSE")).toBe("EXPENSE");
+    expect(direcaoNaConta("CHECKING", "Resgate Poupança", "INCOME")).toBe("INCOME");
+    expect(direcaoNaConta(undefined, "Aplicação Poupança", "EXPENSE")).toBe("EXPENSE");
   });
 });
 
