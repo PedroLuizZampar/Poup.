@@ -78,7 +78,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           largura entre as margens e a subir acima da barra inferior, com que ela
           colidiria de frente. */}
       <div
-        className="fixed z-50 flex flex-col gap-2.5 pointer-events-none inset-x-4 bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom)+1rem)] sm:inset-x-auto sm:right-5 sm:max-w-sm sm:w-full md:bottom-5"
+        className="fixed z-50 flex flex-col gap-2.5 pointer-events-none inset-x-4 bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom)+1rem)] sm:inset-x-auto sm:right-5 sm:max-w-sm sm:w-full lg:bottom-5"
         aria-live="polite"
       >
         {toasts.map((t) => {

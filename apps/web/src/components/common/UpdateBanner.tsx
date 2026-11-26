@@ -35,7 +35,7 @@ export function UpdateBanner() {
   return (
     <div
       role="status"
-      className="fixed z-50 inset-x-4 bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom)+1rem)] sm:inset-x-auto sm:right-5 sm:max-w-sm sm:w-full md:bottom-5 p-4 rounded-card bg-surface border border-primary/30 shadow-sh3 flex items-start gap-3 anim-fade-up"
+      className="fixed z-50 inset-x-4 bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom)+1rem)] sm:inset-x-auto sm:right-5 sm:max-w-sm sm:w-full lg:bottom-5 p-4 rounded-card bg-surface border border-primary/30 shadow-sh3 flex items-start gap-3 anim-fade-up"
     >
       <span className="w-8 h-8 rounded-full bg-primary-soft text-primary flex items-center justify-center shrink-0">
         <RefreshIcon className="w-4 h-4" aria-hidden="true" />

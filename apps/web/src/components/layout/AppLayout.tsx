@@ -61,15 +61,15 @@ export function AppLayout({
     { label: "Categorias", path: "/categorias" },
     { label: "Planejamento", path: "/planejamento" },
     { label: "Relatórios", path: "/relatorios" },
-    { label: "Perfil", path: "/perfil" },
   ];
 
   return (
     <div className="min-h-dvh flex flex-col bg-bg text-text-primary">
-      {/* Topbar. Abaixo de `md` ela encolhe para 56px e guarda só o essencial:
-          navegar é trabalho da barra inferior, e o tema mudou-se para o Perfil. */}
-      <header className="h-[var(--header-h)] flex-none bg-surface border-b border-border px-4 sm:px-6 md:px-12 flex items-center justify-between sticky top-0 z-40 transition-colors duration-150">
-        <div className="flex items-center gap-10">
+      {/* Topbar. Abaixo de `md` ela encolhe para 56px; abaixo de `lg` guarda só
+          o essencial: navegar é trabalho da barra inferior, e o tema mora no
+          Perfil. */}
+      <header className="h-[var(--header-h)] flex-none bg-surface border-b border-border px-4 sm:px-6 md:px-8 xl:px-12 flex items-center justify-between sticky top-0 z-40 transition-colors duration-150">
+        <div className="flex items-center gap-6 xl:gap-10">
           {/* Logo */}
           <NavLink to="/" className="flex items-center gap-2.5 group focus-ring rounded-lg">
             <Logo className="w-6 h-6 text-primary group-hover:scale-105 transition-transform" />
@@ -79,7 +79,10 @@ export function AppLayout({
           </NavLink>
 
           {/* Navigation Links */}
-          <nav className="hidden md:flex items-center gap-2">
+          {/* Só a partir de `lg`: abaixo disso os seis rótulos não cabem ao
+              lado dos botões, e a barra inferior assume. Perfil não entra na
+              lista — o avatar à direita já leva até ele. */}
+          <nav className="hidden lg:flex items-center gap-1 xl:gap-2">
             {navItems.map((item) => (
               <NavLink
                 key={item.path}
@@ -122,12 +125,12 @@ export function AppLayout({
             {hidden ? <EyeOffIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
           </button>
 
-          {/* Alternar tema. Só no desktop: no mobile o controle vive na seção
+          {/* Alternar tema. Só no desktop: no mobile e no tablet o controle vive na seção
               "Aparência" do Perfil, onde ele cabe com rótulo e alvo de toque. */}
           <button
             type="button"
             onClick={toggleTheme}
-            className="hidden md:flex w-10 h-10 rounded-full bg-surface-alt items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface-sunken transition-colors focus-ring cursor-pointer"
+            className="hidden lg:flex w-10 h-10 rounded-full bg-surface-alt items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface-sunken transition-colors focus-ring cursor-pointer"
             title={theme === "dark" ? "Mudar para modo claro" : "Mudar para modo escuro"}
             aria-label="Alternar tema"
           >
@@ -163,10 +166,23 @@ export function AppLayout({
             />
           </div>
 
-          {/* Avatar e menu do usuário. No mobile o avatar já é a aba Perfil da
-              barra inferior — repeti-lo aqui seria a mesma foto duas vezes numa
-              tela de 360px, e o dropdown não teria alvo de toque decente. */}
-          <div ref={userMenuRef} className="relative hidden md:block">
+          {/* Perfil no mobile: o avatar leva direto à página, sem dropdown —
+              num toque de dedo o menu de duas linhas não teria alvo decente, e
+              "Sair" já vive no fim do Perfil. A barra inferior ficou para os
+              destinos do dia a dia. */}
+          <NavLink
+            to="/perfil"
+            title={`${user.name} (${user.email})`}
+            aria-label="Perfil"
+            className={({ isActive }) =>
+              `lg:hidden rounded-full focus-ring ${isActive ? "ring-2 ring-primary ring-offset-2 ring-offset-surface" : ""}`
+            }
+          >
+            <UserAvatar name={user.name} avatarUrl={user.avatarUrl} size="md" />
+          </NavLink>
+
+          {/* Avatar e menu do usuário no desktop. */}
+          <div ref={userMenuRef} className="relative hidden lg:block">
             <button
               type="button"
               onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
@@ -216,12 +232,12 @@ export function AppLayout({
           terminar embaixo dela — `--nav-h` é 0 a partir de `md`. */}
       <main
         key={location.pathname}
-        className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 md:px-12 py-6 md:py-8 pb-[calc(var(--nav-h)+env(safe-area-inset-bottom)+1.5rem)] md:pb-8 anim-fade-up"
+        className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 md:px-12 pt-6 md:pt-8 pb-[calc(var(--nav-h)+env(safe-area-inset-bottom)+1.5rem)] lg:pb-8 anim-fade-up"
       >
         <Outlet context={{ user }} />
       </main>
 
-      <BottomNav user={user} />
+      <BottomNav />
     </div>
   );
 }

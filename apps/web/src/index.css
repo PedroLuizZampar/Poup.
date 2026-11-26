@@ -154,7 +154,13 @@
 @media (min-width: 768px) {
   :root {
     --header-h: 72px;
-    /* A barra inferior é só do mobile; no desktop a navegação está no header. */
+  }
+}
+
+/* A barra inferior vai até o tablet: os seis destinos do header só cabem com
+   rótulo a partir de 1024px. Daí para cima a navegação está no header. */
+@media (min-width: 1024px) {
+  :root {
     --nav-h: 0px;
   }
 }

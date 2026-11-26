@@ -315,9 +315,9 @@ export function ProfilePage({
       <ContaConjuntaSection household={user.household} onChanged={recarregarUsuario} />
 
       {/* Preferências.
-          As duas entradas aqui existem porque o mobile não tem onde mais
-          alcançá-las: o alternador de tema morava só no header, que encolhe, e
-          Categorias saiu da barra inferior para caber em cinco abas. */}
+          O alternador de tema está aqui porque no mobile o header encolhe e
+          não o mostra. Categorias também tem lugar no "Mais" da barra inferior;
+          a entrada aqui fica como atalho de configuração. */}
       <div className="bg-surface rounded-panel p-6 shadow-sh1 border border-border flex flex-col gap-5">
         <div>
           <h2 className="font-display font-bold text-base md:text-lg text-text-primary">
