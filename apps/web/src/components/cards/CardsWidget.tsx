@@ -6,6 +6,7 @@ import { Money } from "../ui/Money";
 import { Badge } from "../ui/Badge";
 import { InstitutionLogo } from "../ui/InstitutionLogo";
 import { CardLimitBar } from "./CardLimitBar";
+import { PagoEmParte } from "./PagoEmParte";
 import { calendarioDaFatura, diaEMes, prazo } from "../../lib/cards";
 
 /**
@@ -50,11 +51,18 @@ export function CardsWidget({ cards }: { cards: CreditCardDTO[] }) {
                   <p className="text-[11px] text-text-secondary truncate">
                     {calendarioDaFatura(card.openBill)}
                   </p>
+                  <PagoEmParte bill={card.openBill} />
                 </div>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-[11px] text-text-secondary">Fatura atual</p>
-                <p className="font-display font-bold text-sm text-expense tnum">
+                <p className="text-[11px] text-text-secondary">
+                  {card.openBill.status === "PAID" ? "Fatura paga" : "Fatura atual"}
+                </p>
+                <p
+                  className={`font-display font-bold text-sm tnum ${
+                    card.openBill.status === "PAID" ? "text-income" : "text-expense"
+                  }`}
+                >
                   <Money value={card.openBill.amount} />
                 </p>
               </div>
@@ -69,7 +77,7 @@ export function CardsWidget({ cards }: { cards: CreditCardDTO[] }) {
                   vence {prazo(card.closedBill.dueDate)} ({diaEMes(card.closedBill.dueDate)})
                 </span>
                 <span className="font-display font-bold text-xs tnum">
-                  <Money value={card.closedBill.amount} />
+                  <Money value={card.closedBill.remaining} />
                 </span>
               </div>
             )}

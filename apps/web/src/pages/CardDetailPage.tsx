@@ -12,6 +12,7 @@ import { CardSkeleton, TableRowSkeleton } from "../components/common/Skeleton";
 import { EmptyState } from "../components/common/EmptyState";
 import { ChevronLeftIcon, CreditCardIcon, EditIcon } from "../components/icons/Icons";
 import { CardLimitBar } from "../components/cards/CardLimitBar";
+import { PagoEmParte } from "../components/cards/PagoEmParte";
 import { InstallmentBadge } from "../components/transactions/InstallmentBadge";
 import { TransactionDetailModal } from "../components/transactions/TransactionDetailModal";
 import { EditAccountModal } from "../components/profile/EditAccountModal";
@@ -20,7 +21,7 @@ import { useToast } from "../components/ui/Toast";
 import { useDataChanged } from "../hooks/useDataChanged";
 import { formatDate } from "../lib/format";
 import { formatMonthFull, formatMonthShort, getOffsetMonthStr } from "../lib/date";
-import { calendarioDaFatura, COR_DA_FATURA, ROTULO_DA_FATURA } from "../lib/cards";
+import { calendarioDaFatura, COR_DA_FATURA, diaEMes, diasAte, ROTULO_DA_FATURA } from "../lib/cards";
 
 /** Quantas faturas passadas o seletor oferece. */
 const FATURAS_PASSADAS = 3;
@@ -120,10 +121,13 @@ export function CardDetailPage() {
               <h1 className="font-display font-extrabold text-xl md:text-2xl tracking-tight truncate">
                 {card?.name ?? "Cartão"}
               </h1>
-              {card && (
+              {/* As datas da fatura selecionada, já no dia útil — como na lista
+                  de cartões —, e não o dia nominal do calendário. */}
+              {card && bill && (
                 <p className="text-xs text-text-secondary">
-                  Fecha dia {card.closingDay}
-                  {card.closingDayEstimated ? " (estimado)" : ""} · vence dia {card.dueDay}
+                  {diasAte(bill.closingDate) < 0 ? "Fechou" : "Fecha"} {diaEMes(bill.closingDate)}
+                  {card.closingDayEstimated ? " (estimado)" : ""} ·{" "}
+                  {diasAte(bill.dueDate) < 0 ? "venceu" : "vence"} {diaEMes(bill.dueDate)}
                 </p>
               )}
             </div>
@@ -135,7 +139,7 @@ export function CardDetailPage() {
               iconLeft={<EditIcon className="w-4 h-4" />}
               onClick={() => setEditing(true)}
             >
-              <span className="hidden sm:inline">Limite e datas</span>
+              <span className="hidden sm:inline">Editar limite</span>
               <span className="sm:hidden">Editar</span>
             </Button>
           )}
@@ -197,9 +201,7 @@ export function CardDetailPage() {
                 <Money value={bill.amount} />
               </p>
               <p className="text-xs text-text-secondary">{calendarioDaFatura(bill)}</p>
-              {bill.amountSource === "INSTITUTION" && (
-                <p className="text-[11px] text-text-secondary">Total informado pelo banco.</p>
-              )}
+              <PagoEmParte bill={bill} />
               {(bill.status === "CLOSED" || bill.status === "OPEN") && card.minimumPayment != null && (
                 <p className="text-[11px] text-text-secondary">
                   Pagamento mínimo informado pelo banco: <Money value={card.minimumPayment} />

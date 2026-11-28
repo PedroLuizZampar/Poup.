@@ -196,18 +196,37 @@ export function preverParcelas(
  * categoria, e contaria a fatura anterior como desconto desta.
  */
 function somar(linhas: LinhaDoCartao[], previstas: ParcelaPrevista[] = []): number {
-  const total =
+  return arredondar(
     linhas.reduce((soma, l) => soma + (l.type === "EXPENSE" ? l.amount : -l.amount), 0) +
-    previstas.reduce((soma, p) => soma + p.amount, 0);
-  return Math.round(total * 100) / 100;
+      previstas.reduce((soma, p) => soma + p.amount, 0)
+  );
+}
+
+function arredondar(valor: number): number {
+  return Math.round(valor * 100) / 100;
 }
 
 /** Folga para "pagou a fatura": centavos de arredondamento entre os dois lados. */
 const FOLGA_DO_PAGAMENTO = 1;
 
-interface Quitacao {
-  paidAt: Date;
-  paidAmount: number;
+interface Pagamentos {
+  /** Quanto os creditos do extrato pagaram desta fatura, no todo ou em parte. */
+  pago: number;
+  /** O pagamento que completou o valor. Nulo enquanto falta. */
+  quitadaEm: Date | null;
+}
+
+export interface FaturaAPagar {
+  mes: string;
+  fechamento: Date;
+  vencimento: Date;
+  /** A soma das linhas (e das parcelas previstas). */
+  bruto: number;
+  /** O total que a instituicao informou; nulo ou zero quando nao informou. */
+  informado: number | null;
+  /** A instituicao ja disse que foi paga. */
+  pagaPelaInstituicao: boolean;
+  aberta: boolean;
 }
 
 /**
@@ -224,33 +243,68 @@ interface Quitacao {
  * fechamento de 05/10, quitando a fatura que vence 12/10) do pagamento normal
  * da fatura anterior (07/11, depois do fechamento de 05/11, quitando a que
  * vence 12/11 — e nao a de dezembro).
+ *
+ * A fatura **aberta** tambem recebe pagamento: pagar antes do fechamento e
+ * comum, e sem isso a de dezembro, paga em 26/11, seguia como a pagar. Antes
+ * dela, porem, o pagamento cobre a fatura vencida que ainda nao tem pagamento
+ * nenhum — atrasado quita divida, e so depois adianta.
  */
 export function alocarPagamentos(
-  faturas: { mes: string; vencimento: Date; valor: number }[],
+  faturas: FaturaAPagar[],
   pagamentos: PagamentoNoCartao[]
-): { quitadas: Map<string, Quitacao>; mesDoPagamento: Map<string, string> } {
+): { porMes: Map<string, Pagamentos>; mesDoPagamento: Map<string, string> } {
   const ordenadas = [...faturas].sort((a, b) => a.mes.localeCompare(b.mes));
-  const pago = new Map<string, number>();
-  const quitadas = new Map<string, Quitacao>();
+  const porMes = new Map<string, Pagamentos>();
+  const antecipado = new Map<string, number>();
   // Em que fatura cada pagamento entrou — inclusive o parcial, que nao quita
   // sozinho mas e daquela fatura.
   const mesDoPagamento = new Map<string, string>();
 
+  const temValor = (f: FaturaAPagar) => f.bruto > 0 || (f.informado ?? 0) > 0;
+  const quitada = (f: FaturaAPagar) => !!porMes.get(f.mes)?.quitadaEm;
+
   for (const pagamento of [...pagamentos].sort((a, b) => a.date.getTime() - b.date.getTime())) {
     const dia = inicioDoDia(pagamento.date).getTime();
-    const alvo = ordenadas.find(
-      (f) => !quitadas.has(f.mes) && f.valor > 0 && f.vencimento.getTime() >= dia
-    );
+    let alvo = ordenadas.find((f) => !quitada(f) && temValor(f) && f.vencimento.getTime() >= dia);
+
+    if (alvo?.aberta) {
+      const anterior = ordenadas.filter((f) => f.mes < alvo!.mes && temValor(f)).pop();
+      if (anterior && !quitada(anterior) && !anterior.pagaPelaInstituicao) alvo = anterior;
+    }
     if (!alvo) continue;
 
     if (pagamento.id) mesDoPagamento.set(pagamento.id, alvo.mes);
-    const soma = (pago.get(alvo.mes) ?? 0) + pagamento.amount;
-    pago.set(alvo.mes, soma);
-    if (soma >= alvo.valor - FOLGA_DO_PAGAMENTO) {
-      quitadas.set(alvo.mes, { paidAt: pagamento.date, paidAmount: Math.round(soma * 100) / 100 });
+    const pago = arredondar((porMes.get(alvo.mes)?.pago ?? 0) + pagamento.amount);
+    const antesDeFechar = dia < alvo.fechamento.getTime();
+    if (antesDeFechar) {
+      antecipado.set(alvo.mes, arredondar((antecipado.get(alvo.mes) ?? 0) + pagamento.amount));
     }
+
+    const devido = valorDevido(alvo, antecipado.get(alvo.mes) ?? 0, antesDeFechar);
+    porMes.set(alvo.mes, {
+      pago,
+      quitadaEm: pago >= devido - FOLGA_DO_PAGAMENTO ? pagamento.date : null,
+    });
   }
-  return { quitadas, mesDoPagamento };
+  return { porMes, mesDoPagamento };
+}
+
+/**
+ * Contra que valor o pagamento se compara.
+ *
+ * O total que o banco informa ao fechar ja vem **sem** o que foi pago antes: a
+ * fatura de outubro, paga em 03/10, fechou em 05/10 com total zero. Comparar o
+ * adiantado com esse total daria por quitada a fatura que recebeu compra depois
+ * do pagamento. Por isso o adiantado se mede contra a soma das linhas — e o
+ * pagamento seguinte tambem, quando o total informado e essa soma menos ele.
+ */
+function valorDevido(f: FaturaAPagar, antecipado: number, antesDeFechar: boolean): number {
+  const informado = f.informado ?? 0;
+  if (!(informado > 0)) return f.bruto;
+  if (antesDeFechar) return Math.max(f.bruto, informado);
+  const jaDescontado =
+    antecipado > 0 && Math.abs(f.bruto - antecipado - informado) <= FOLGA_DO_PAGAMENTO;
+  return jaDescontado ? f.bruto : informado;
 }
 
 export interface FaturaMontada extends CreditBillDTO {
@@ -264,24 +318,26 @@ export function montarFatura(input: {
   linhas: LinhaDoCartao[];
   previstas?: ParcelaPrevista[];
   daInstituicao: FaturaDaInstituicao | undefined;
-  quitacao?: Quitacao;
+  /** O que os creditos do extrato pagaram desta fatura. */
+  pagamentos?: Pagamentos;
   mesAberto: string;
   hoje: Date;
 }): FaturaMontada {
-  const { mes, cal, linhas, daInstituicao, quitacao, mesAberto, hoje } = input;
+  const { mes, cal, linhas, daInstituicao, pagamentos, mesAberto, hoje } = input;
   const previstas = input.previstas ?? [];
 
   const fechamento =
     daInstituicao?.closingDate ?? fechamentoDaFatura(mes, cal.diaFechamento, cal.diaVencimento)!;
   const vencimento = vencimentoDaFatura(mes, cal.diaVencimento)!;
 
-  const paidAt = daInstituicao?.paidAt ?? quitacao?.paidAt ?? null;
-  const paidAmount = daInstituicao?.paidAt ? daInstituicao.paidAmount : quitacao?.paidAmount ?? null;
+  const paidAt = daInstituicao?.paidAt ?? pagamentos?.quitadaEm ?? null;
 
+  // Paga antes de fechar tambem e paga. Se entrar compra depois, o pago deixa
+  // de cobrir o valor e ela volta a ficar aberta, so com a diferenca a pagar.
   let status: CreditBillDTO["status"];
-  if (mes === mesAberto) status = "OPEN";
-  else if (mes > mesAberto) status = "FUTURE";
+  if (mes > mesAberto) status = "FUTURE";
   else if (paidAt) status = "PAID";
+  else if (mes === mesAberto) status = "OPEN";
   else status = inicioDoDia(hoje).getTime() <= vencimento.getTime() ? "CLOSED" : "PAST";
 
   // Depois do fechamento o banco sabe o total exato — inclusive o que o app
@@ -290,15 +346,25 @@ export function montarFatura(input: {
   const usaInstituicao =
     daInstituicao !== undefined && status !== "OPEN" && status !== "FUTURE" && daInstituicao.totalAmount > 0;
 
+  const amount = usaInstituicao ? daInstituicao.totalAmount : somar(linhas, previstas);
+  // O total do banco ja desconta o adiantado; descontar de novo o parcial
+  // faria a fatura parecer menor do que e.
+  const paidAmount = daInstituicao?.paidAt
+    ? daInstituicao.paidAmount
+    : pagamentos && (paidAt || !usaInstituicao)
+      ? pagamentos.pago
+      : null;
+
   return {
     month: mes,
     closingDate: fechamento.toISOString(),
     dueDate: vencimento.toISOString(),
-    amount: usaInstituicao ? daInstituicao.totalAmount : somar(linhas, previstas),
+    amount,
     amountSource: usaInstituicao ? "INSTITUTION" : "TRANSACTIONS",
     status,
     paidAt: paidAt?.toISOString() ?? null,
     paidAmount,
+    remaining: paidAt ? 0 : Math.max(0, arredondar(amount - (paidAmount ?? 0))),
     transactionCount: linhas.length,
     projectedInstallments: usaInstituicao ? [] : previstas,
   };
@@ -349,21 +415,24 @@ export function prepararCartao(input: {
 
   const daInstituicao = new Map(faturas.map((f) => [chaveDoMes(f.dueDate), f] as const));
 
-  const valorBruto = (mes: string) => {
-    const inst = daInstituicao.get(mes);
-    if (inst && inst.totalAmount > 0 && mes < mesAberto) return inst.totalAmount;
-    return somar(porMes.get(mes) ?? []);
-  };
-
-  const mesesPassados = [...new Set([...porMes.keys(), ...daInstituicao.keys()])].filter(
-    (m) => m < mesAberto
+  const mesesAPagar = [...new Set([...porMes.keys(), ...daInstituicao.keys(), mesAberto])].filter(
+    (m) => m <= mesAberto
   );
-  const { quitadas: quitacoes, mesDoPagamento } = alocarPagamentos(
-    mesesPassados.map((mes) => ({
-      mes,
-      vencimento: vencimentoDaFatura(mes, cal.diaVencimento)!,
-      valor: valorBruto(mes),
-    })),
+  const { porMes: pagamentosPorMes, mesDoPagamento } = alocarPagamentos(
+    mesesAPagar.map((mes) => {
+      const inst = daInstituicao.get(mes);
+      return {
+        mes,
+        fechamento:
+          inst?.closingDate ?? fechamentoDaFatura(mes, cal.diaFechamento, cal.diaVencimento)!,
+        vencimento: vencimentoDaFatura(mes, cal.diaVencimento)!,
+        bruto: somar(porMes.get(mes) ?? [], previstasPorMes.get(mes)),
+        // Antes do fechamento o numero do banco nao e o total desta fatura.
+        informado: mes < mesAberto ? (inst?.totalAmount ?? null) : null,
+        pagaPelaInstituicao: !!inst?.paidAt,
+        aberta: mes === mesAberto,
+      };
+    }),
     input.pagamentos ?? []
   );
 
@@ -374,7 +443,7 @@ export function prepararCartao(input: {
       linhas: porMes.get(mes) ?? [],
       previstas: previstasPorMes.get(mes),
       daInstituicao: daInstituicao.get(mes),
-      quitacao: quitacoes.get(mes),
+      pagamentos: pagamentosPorMes.get(mes),
       mesAberto,
       hoje,
     });
@@ -391,14 +460,11 @@ export function prepararCartao(input: {
     .map(fatura)
     .filter((f) => f.amount > 0);
 
-  const positivo = (v: number) => (v > 0 ? v : 0);
-  const committedTotal =
-    Math.round(
-      (positivo(closedBill?.amount ?? 0) +
-        positivo(openBill.amount) +
-        upcoming.reduce((soma, f) => soma + positivo(f.amount), 0)) *
-        100
-    ) / 100;
+  const committedTotal = arredondar(
+    (closedBill?.remaining ?? 0) +
+      openBill.remaining +
+      upcoming.reduce((soma, f) => soma + f.remaining, 0)
+  );
 
   const limite = resumoDoLimite({
     creditLimit: conta.creditLimit,

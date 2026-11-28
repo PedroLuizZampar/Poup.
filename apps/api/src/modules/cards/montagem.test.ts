@@ -316,3 +316,73 @@ describe("Inter real: as parcelas da compra em 3x pelas faturas montadas", () =>
     expect(situacaoNaFatura(p.fatura("2026-11")).dueDate.slice(0, 10)).toBe("2026-11-12");
   });
 });
+
+/**
+ * O pagamento adiantado, como a Pluggy o mandou em 28/11/2026: a fatura de
+ * dezembro (fecha 05/12) paga em 26/11, com a 3/3 de R$ 200 ainda so prevista.
+ */
+describe("fatura aberta paga antes de fechar", () => {
+  const hojeInter = new Date("2026-11-28T18:00:00Z");
+  const inter: ContaDoCartao = { ...conta, dueDay: 12, closingDay: 5, creditLimit: 1400, availableCreditLimit: 1400 };
+  const nov = {
+    pluggyBillId: "nov",
+    dueDate: new Date("2026-11-12T00:00:00Z"),
+    closingDate: new Date("2026-11-05T00:00:00Z"),
+    totalAmount: 333.99,
+    paidAt: new Date("2026-11-07T00:00:00Z") as Date | null,
+    paidAmount: 333.99 as number | null,
+  };
+  const linhas: LinhaDoCartao[] = [
+    {
+      type: "EXPENSE", amount: 200, date: new Date("2026-10-18T03:00:00Z"), billMonth: "2026-11", pluggyBillId: "nov",
+      purchaseKey: "carro", purchaseDate: new Date("2026-09-18T18:56:00Z"), installmentIndex: 2, installmentTotal: 3, description: "OFICINA",
+    },
+    { type: "EXPENSE", amount: 133.99, date: new Date("2026-10-12T00:20:00Z"), billMonth: "2026-10", pluggyBillId: "nov" },
+    { type: "EXPENSE", amount: 23.99, date: new Date("2026-11-06T10:54:00Z"), billMonth: "2026-12" },
+    { type: "EXPENSE", amount: 110, date: new Date("2026-11-12T12:21:00Z"), billMonth: "2026-12" },
+  ];
+  const nova = (amount: number): LinhaDoCartao => ({
+    type: "EXPENSE", amount, date: new Date("2026-11-27T12:00:00Z"), billMonth: "2026-12",
+  });
+  const pgNov = { id: "pg-nov", date: new Date("2026-11-07T03:00:00Z"), amount: 333.99 };
+  const pgDez = { id: "pg-dez", date: new Date("2026-11-26T03:00:00Z"), amount: 333.99 };
+
+  it("fica paga, sai do comprometido e guarda o pagamento", () => {
+    const { card, mesDoPagamento } = prepararCartao({ conta: inter, linhas, faturas: [nov], pagamentos: [pgNov, pgDez], hoje: hojeInter });
+    expect(card.openBill).toMatchObject({ month: "2026-12", status: "PAID", amount: 333.99, paidAmount: 333.99, remaining: 0 });
+    expect(card.openBill.paidAt?.slice(0, 10)).toBe("2026-11-26");
+    expect(card.committedTotal).toBe(0);
+    expect(mesDoPagamento.get("pg-nov")).toBe("2026-11");
+    expect(mesDoPagamento.get("pg-dez")).toBe("2026-12");
+  });
+
+  it("sem o pagamento, segue aberta e inteira", () => {
+    const { card } = prepararCartao({ conta: inter, linhas, faturas: [nov], pagamentos: [pgNov], hoje: hojeInter });
+    expect(card.openBill).toMatchObject({ status: "OPEN", paidAmount: null, remaining: 333.99 });
+  });
+
+  it("compra nova depois do pagamento reabre so a diferenca", () => {
+    const { card } = prepararCartao({ conta: inter, linhas: [...linhas, nova(50)], faturas: [nov], pagamentos: [pgNov, pgDez], hoje: hojeInter });
+    expect(card.openBill).toMatchObject({ status: "OPEN", amount: 383.99, paidAt: null, paidAmount: 333.99, remaining: 50 });
+    expect(card.committedTotal).toBe(50);
+  });
+
+  it("ao fechar, o total do banco ja vem sem o adiantado, e a diferenca continua a pagar", () => {
+    const dez = { pluggyBillId: "dez", dueDate: new Date("2026-12-12T00:00:00Z"), closingDate: new Date("2026-12-05T00:00:00Z"), totalAmount: 50, paidAt: null, paidAmount: null };
+    const montar = (pagamentos: typeof pgNov[]) =>
+      prepararCartao({
+        // 133,99 + 200 da 3/3 (agora lancada) + 50 = 383,99; menos 333,99 adiantados = 50.
+        conta: inter, linhas: [...linhas, nova(250)], faturas: [nov, dez], pagamentos, hoje: new Date("2026-12-08T12:00:00Z"),
+      });
+    expect(montar([pgNov, pgDez]).card.closedBill).toMatchObject({ status: "CLOSED", amount: 50, remaining: 50 });
+    const resto = { id: "pg-resto", date: new Date("2026-12-07T12:00:00Z"), amount: 50 };
+    expect(montar([pgNov, pgDez, resto]).fatura("2026-12").status).toBe("PAID");
+  });
+
+  it("pagamento atrasado quita a fatura vencida, e nao adianta a aberta", () => {
+    const semPagamento = { ...nov, paidAt: null, paidAmount: null };
+    const { card, fatura } = prepararCartao({ conta: inter, linhas, faturas: [semPagamento], pagamentos: [pgDez], hoje: hojeInter });
+    expect(fatura("2026-11").status).toBe("PAID");
+    expect(card.openBill.status).toBe("OPEN");
+  });
+});

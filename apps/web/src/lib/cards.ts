@@ -62,7 +62,11 @@ export function calendarioDaFatura(bill: CreditBillDTO, agora: Date = new Date()
     case "CLOSED":
       return `Fechou ${diaEMes(bill.closingDate)} · vence ${prazo(bill.dueDate, agora)} (${diaEMes(bill.dueDate)})`;
     case "PAID":
-      return bill.paidAt ? `Paga em ${diaEMes(bill.paidAt)}` : `Venceu ${diaEMes(bill.dueDate)}`;
+      if (!bill.paidAt) return `Venceu ${diaEMes(bill.dueDate)}`;
+      // Paga antes de fechar: ainda recebe compras, e a data em que fecha importa.
+      return diasAte(bill.closingDate, agora) > 0
+        ? `Paga em ${diaEMes(bill.paidAt)} · fecha ${diaEMes(bill.closingDate)}`
+        : `Paga em ${diaEMes(bill.paidAt)}`;
     case "FUTURE":
       return `Fecha ${diaEMes(bill.closingDate)} · vence ${diaEMes(bill.dueDate)}`;
     case "PAST":
@@ -83,15 +87,15 @@ export interface ProximaFatura {
 }
 
 /**
- * As faturas que ainda vao vencer, somadas por mes entre os cartoes: a
- * fechada, a aberta e as futuras com parcela agendada.
+ * O que ainda falta pagar, somado por mes entre os cartoes: a fatura fechada, a
+ * aberta e as futuras com parcela agendada. A ja paga fica de fora.
  */
 export function proximasFaturas(cards: CreditCardDTO[]): ProximaFatura[] {
   const porMes = new Map<string, { bills: { card: CreditCardDTO; bill: CreditBillDTO }[] }>();
   for (const card of cards) {
     const bills = [...(card.closedBill ? [card.closedBill] : []), card.openBill, ...card.upcoming];
     for (const bill of bills) {
-      if (bill.amount <= 0) continue;
+      if (bill.remaining <= 0) continue;
       const grupo = porMes.get(bill.month) ?? { bills: [] };
       grupo.bills.push({ card, bill });
       porMes.set(bill.month, grupo);
@@ -105,7 +109,7 @@ export function proximasFaturas(cards: CreditCardDTO[]): ProximaFatura[] {
       const unico = bills.length === 1 ? bills[0] : null;
       return {
         month,
-        amount: Math.round(bills.reduce((s, b) => s + b.bill.amount, 0) * 100) / 100,
+        amount: Math.round(bills.reduce((s, b) => s + b.bill.remaining, 0) * 100) / 100,
         status,
         accountId: unico?.card.accountId ?? null,
         isOpen: unico ? unico.card.openBill.month === month : false,

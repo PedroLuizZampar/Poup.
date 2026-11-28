@@ -22,22 +22,6 @@ const updateAccountSchema = z.object({
   name: z.string().max(80, "Nome muito longo").nullable().optional(),
   excludedFromBalance: z.boolean().optional(),
   customType: accountTypeSchema.nullable().optional(),
-  // O zod valida a forma; se o campo e *obrigatorio* depende do tipo efetivo
-  // depois do PATCH, que so a service conhece.
-  creditCardDueDay: z
-    .number()
-    .int("O dia de vencimento tem de ser um número inteiro")
-    .min(1, "O dia de vencimento vai de 1 a 31")
-    .max(31, "O dia de vencimento vai de 1 a 31")
-    .nullable()
-    .optional(),
-  creditCardClosingDay: z
-    .number()
-    .int("O dia de fechamento tem de ser um número inteiro")
-    .min(1, "O dia de fechamento vai de 1 a 31")
-    .max(31, "O dia de fechamento vai de 1 a 31")
-    .nullable()
-    .optional(),
   customCreditLimit: z
     .number()
     .positive("O limite tem de ser maior que zero")

@@ -13,6 +13,7 @@ const fatura = (over: Partial<CreditBillDTO>): CreditBillDTO => ({
   status: "OPEN",
   paidAt: null,
   paidAmount: null,
+  remaining: over.amount ?? 100,
   transactionCount: 1,
   projectedInstallments: [],
   ...over,
@@ -33,6 +34,12 @@ describe("cards", () => {
 
   it("frase da fatura aberta", () => {
     expect(calendarioDaFatura(fatura({}), agora)).toBe("Fecha em 8 dias (03/12) · vence 10/12");
+  });
+
+  it("fatura aberta ja paga diz quando foi paga e quando fecha", () => {
+    const paga = fatura({ status: "PAID", paidAt: "2026-11-24T03:00:00.000Z", remaining: 0 });
+    expect(calendarioDaFatura(paga, agora)).toBe("Paga em 24/11 · fecha 03/12");
+    expect(calendarioDaFatura(paga, new Date(2026, 11, 5))).toBe("Paga em 24/11");
   });
 
   it("frase da fatura fechada", () => {
@@ -80,5 +87,12 @@ describe("proximasFaturas", () => {
   it("o mes da fatura aberta de um cartao so abre sem parametro", () => {
     const [r] = proximasFaturas([cartao("inter", {})]);
     expect(r).toMatchObject({ accountId: "inter", isOpen: true });
+  });
+
+  it("fatura ja paga fica de fora, e a paga em parte entra pelo que falta", () => {
+    const paga = cartao("a", { openBill: fatura({ amount: 300, status: "PAID", remaining: 0 }) });
+    expect(proximasFaturas([paga])).toEqual([]);
+    const parcial = cartao("b", { openBill: fatura({ amount: 300, paidAmount: 250, remaining: 50 }) });
+    expect(proximasFaturas([parcial])[0].amount).toBe(50);
   });
 });

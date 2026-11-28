@@ -205,17 +205,17 @@ model Account {
   /// reescreve a cada atualizacao a partir do que a Pluggy derivou. Mesma
   /// divisao de `name`/`customName`: o sync escreve uma coluna e nunca a outra.
   customType           AccountType?
-  /// Dia do mes em que a fatura do cartao vence, 1 a 31. Semeado do
-  /// `creditData.balanceDueDate` da Pluggy no primeiro contato e, dali em
-  /// diante, so o usuario muda. E o que transforma o mes da fatura de uma
+  /// Dia do mes em que a fatura do cartao vence, 1 a 31. Vem do banco a cada
+  /// sync: da fatura mais recente ou, sem ela, do `creditData.balanceDueDate` da
+  /// Pluggy. O usuario nao edita. E o que transforma o mes da fatura de uma
   /// parcela (`Transaction.billMonth`) numa data de vencimento — por isso mora
-  /// na conta, e nao repetido em cada transacao: corrigir o dia aqui conserta
+  /// na conta, e nao repetido em cada transacao: atualizar o dia aqui conserta
   /// todas as parcelas de uma vez.
   creditCardDueDay     Int?
-  /// Dia do mes em que a fatura fecha, 1 a 31. Mesma divisao do vencimento:
-  /// semeado do `creditData.balanceCloseDate` da Pluggy e, dali em diante, so o
-  /// usuario muda. E o que diz qual fatura esta aberta hoje e em que fatura cai
-  /// a compra de um conector que nao manda `billForecastDate`.
+  /// Dia do mes em que a fatura fecha, 1 a 31. Como o vencimento, vem do banco a
+  /// cada sync: da fatura mais recente ou do `creditData.balanceCloseDate` da
+  /// Pluggy. E o que diz qual fatura esta aberta hoje e em que fatura cai a
+  /// compra de um conector que nao manda `billForecastDate`.
   creditCardClosingDay Int?
   /// Limite total do cartao, como a instituicao informa. O sync reescreve a
   /// cada atualizacao; nulo quando o conector nao manda.

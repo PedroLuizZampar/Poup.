@@ -24,14 +24,15 @@ import {
   ancorasDeCompra,
   competenciaDaTransacao,
   dadosDeParcela,
-  diaDeVencimentoInicial,
+  DIA_DE_VENCIMENTO_PADRAO,
+  diaDeVencimentoDoBanco,
   direcaoNaConta,
   sinalDaTransacao,
   type CalendarioDoCartao,
   valorAbsoluto,
 } from "../../lib/pluggyMapping";
 import { purchaseKeyDe } from "../../lib/purchaseKey";
-import { chaveDoMes, diaDeFechamentoEfetivo, diaDeFechamentoInicial } from "../../lib/cartao";
+import { chaveDoMes, diaDeFechamentoEfetivo, diaDeFechamentoDoBanco } from "../../lib/cartao";
 import {
   parearTransferenciasDoCasal,
   processNewTransactions,
@@ -684,8 +685,8 @@ export async function syncItem(scope: Scope, item: SyncableItem): Promise<SyncRe
         institutionName: accountInstitution,
         itemId: itemRecord.id,
         lastSyncedAt: new Date(),
-        // `excludedFromBalance`, `customType` e `creditCardDueDay` ficam de fora
-        // de propósito: são escolha do usuário, e o sync não desfaz escolha.
+        // `excludedFromBalance` e `customType` ficam de fora de propósito: são
+        // escolha do usuário, e o sync não desfaz escolha.
       },
       create: {
         userId,
@@ -701,35 +702,38 @@ export async function syncItem(scope: Scope, item: SyncableItem): Promise<SyncRe
         // cards de saldo. O olhinho da Perfil é o caminho de volta.
         excludedFromBalance: tipoDaConta === AccountType.SAVINGS,
         ...(tipoDaConta === AccountType.CREDIT && {
-          creditCardDueDay: diaDeVencimentoInicial(pAccount),
-          creditCardClosingDay: diaDeFechamentoInicial(pAccount),
+          creditCardDueDay: diaDeVencimentoDoBanco(pAccount) ?? DIA_DE_VENCIMENTO_PADRAO,
+          creditCardClosingDay: diaDeFechamentoDoBanco(pAccount),
         }),
       },
     });
 
-    // Uma conta que a Pluggy passou a classificar como crédito (ou que existia
-    // antes da coluna) fica sem dia de vencimento, e a tela exige um. O
-    // `where` com `creditCardDueDay: null` é o que impede o sync de reescrever
-    // por cima do que o usuário corrigiu.
     if (tipoDaConta === AccountType.CREDIT) {
-      await prisma.account.updateMany({
-        where: { id: accountRecord.id, creditCardDueDay: null },
-        data: { creditCardDueDay: diaDeVencimentoInicial(pAccount) },
+      // Fatura só existe em conta de crédito, e é uma chamada a mais por conta.
+      await sincronizarFaturas(client, userId, accountRecord.id, pAccount.id);
+
+      // Os dias da fatura são do banco: acompanham a mais recente a cada sync.
+      // Sem vencimento informado, só a conta que ainda não tem dia ganha o padrão.
+      const faturaMaisRecente = await prisma.creditCardBill.findFirst({
+        where: { accountId: accountRecord.id },
+        orderBy: { dueDate: "desc" },
+        select: { dueDate: true, closingDate: true },
       });
-      // Mesma regra para o fechamento: preenche o vazio, nunca reescreve.
-      const fechamento = diaDeFechamentoInicial(pAccount);
+      const vencimento = diaDeVencimentoDoBanco(pAccount, faturaMaisRecente);
+      await prisma.account.updateMany({
+        where: {
+          id: accountRecord.id,
+          ...(vencimento === null && { creditCardDueDay: null }),
+        },
+        data: { creditCardDueDay: vencimento ?? DIA_DE_VENCIMENTO_PADRAO },
+      });
+      const fechamento = diaDeFechamentoDoBanco(pAccount, faturaMaisRecente);
       if (fechamento !== null) {
         await prisma.account.updateMany({
-          where: { id: accountRecord.id, creditCardClosingDay: null },
+          where: { id: accountRecord.id },
           data: { creditCardClosingDay: fechamento },
         });
       }
-    }
-
-    // Fatura só existe em conta de crédito, e é uma chamada a mais por conta:
-    // por isso só para elas.
-    if (tipoDaConta === AccountType.CREDIT) {
-      await sincronizarFaturas(client, userId, accountRecord.id, pAccount.id);
     }
 
     accountsSynced++;

@@ -62,19 +62,18 @@ export function diaDeFechamentoEfetivo(
 }
 
 /**
- * O dia de fechamento com que uma conta de credito nasce: o da data que a
- * Pluggy manda para a fatura corrente. Nulo quando ela nao manda — e ai a tela
- * usa a estimativa de `diaDeFechamentoEfetivo`, sem gravar o palpite.
+ * O dia de fechamento que o banco informa: o da fatura mais recente; sem ela, o
+ * da data que a Pluggy manda para a corrente. Nulo quando nenhum dos dois veio —
+ * e ai a tela usa a estimativa de `diaDeFechamentoEfetivo`, sem gravar o palpite.
  */
-export function diaDeFechamentoInicial(
-  pAccount: Pick<PluggyAccount, "creditData">
+export function diaDeFechamentoDoBanco(
+  pAccount: Pick<PluggyAccount, "creditData">,
+  faturaMaisRecente?: { closingDate: Date | null } | null
 ): number | null {
-  const bruta = pAccount?.creditData?.balanceCloseDate;
+  const bruta = faturaMaisRecente?.closingDate ?? pAccount?.creditData?.balanceCloseDate;
   if (!bruta) return null;
   const data = bruta instanceof Date ? bruta : new Date(bruta);
-  if (Number.isNaN(data.getTime())) return null;
-  const dia = data.getUTCDate();
-  return diaValido(dia) ? dia : null;
+  return Number.isNaN(data.getTime()) ? null : data.getUTCDate();
 }
 
 /** A data em que fecha a fatura que vence no mes `billMonth`. */

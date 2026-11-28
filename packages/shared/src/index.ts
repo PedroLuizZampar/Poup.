@@ -268,10 +268,6 @@ export interface UpdateAccountRequest {
   excludedFromBalance?: boolean;
   /** Reclassificacao manual. Null volta ao tipo que a Pluggy derivou. */
   customType?: AccountType | null;
-  /** Dia do vencimento da fatura, 1 a 31. Obrigatorio quando o tipo efetivo e CREDIT. */
-  creditCardDueDay?: number | null;
-  /** Dia do fechamento da fatura, 1 a 31. Null volta a estimativa. */
-  creditCardClosingDay?: number | null;
   /** Limite digitado a mao. Null volta ao que a instituicao informa. */
   customCreditLimit?: number | null;
 }
@@ -591,7 +587,8 @@ export interface SimilarTransactionsResponse {
  *
  * - `OPEN`: a que esta recebendo compras agora.
  * - `CLOSED`: ja fechou e ainda nao venceu — o valor nao muda mais.
- * - `PAID`: a instituicao informou o pagamento.
+ * - `PAID`: a instituicao informou o pagamento, ou o credito dele cobre o valor
+ *   — inclusive na fatura que ainda nao fechou.
  * - `FUTURE`: ainda nao abriu; so tem parcelas que vao cair nela.
  * - `PAST`: venceu e o app nao sabe se foi paga (o conector nao informa).
  */
@@ -611,7 +608,10 @@ export interface CreditBillDTO {
   amountSource: "INSTITUTION" | "TRANSACTIONS";
   status: CreditBillStatus;
   paidAt: string | null;
+  /** O que ja foi pago — inclusive o pagamento parcial, que deixa `paidAt` nulo. */
   paidAmount: number | null;
+  /** O que falta pagar: zero na fatura paga. */
+  remaining: number;
   transactionCount: number;
   /**
    * Parcelas que o banco ja cobra nesta fatura mas o conector ainda nao
@@ -667,7 +667,7 @@ export interface CreditCardDTO {
   closedBill: CreditBillDTO | null;
   /** As faturas seguintes a aberta que ja tem parcela agendada, em ordem. */
   upcoming: CreditBillDTO[];
-  /** Fechada nao paga + aberta + futuras: o que ja esta comprometido. */
+  /** O que falta da fechada e da aberta + as futuras: o que ja esta comprometido. */
   committedTotal: number;
   lastSyncedAt: string | null;
 }

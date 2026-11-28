@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  DIA_DE_VENCIMENTO_PADRAO,
   ancorasDeCompra,
   competenciaDaTransacao,
   dadosDeParcela,
   direcaoNaConta,
   deslocarMes,
-  diaDeVencimentoInicial,
+  diaDeVencimentoDoBanco,
   mesDaFatura,
   sinalDaTransacao,
   valorAbsoluto,
@@ -367,28 +366,27 @@ describe("vencimentoDaFatura", () => {
   });
 });
 
-describe("diaDeVencimentoInicial", () => {
-  it("usa o dia do balanceDueDate da Pluggy", () => {
+describe("diaDeVencimentoDoBanco", () => {
+  it("usa o dia da data que a Pluggy manda, como Date ou texto", () => {
     expect(
-      diaDeVencimentoInicial({
-        creditData: { balanceDueDate: new Date("2026-08-15T00:00:00Z") },
-      } as any)
-    ).toBe(15);
+      diaDeVencimentoDoBanco({ creditData: { balanceDueDate: new Date("2026-08-17T00:00:00Z") } } as any)
+    ).toBe(17);
+    expect(diaDeVencimentoDoBanco({ creditData: { balanceDueDate: "2026-08-05" } } as any)).toBe(5);
   });
 
-  it("aceita balanceDueDate como string", () => {
-    // O SDK tipa como Date, mas o que chega do JSON e string ate o transform.
-    expect(diaDeVencimentoInicial({ creditData: { balanceDueDate: "2026-08-05" } } as any)).toBe(5);
+  it("a fatura mais recente vence a data da conta", () => {
+    expect(
+      diaDeVencimentoDoBanco({ creditData: { balanceDueDate: "2026-08-05" } } as any, {
+        dueDate: new Date("2026-11-12T00:00:00Z"),
+      })
+    ).toBe(12);
   });
 
-  it("cai no padrao quando a Pluggy nao manda", () => {
-    expect(diaDeVencimentoInicial({ creditData: null } as any)).toBe(DIA_DE_VENCIMENTO_PADRAO);
-    expect(diaDeVencimentoInicial({ creditData: { balanceDueDate: null } } as any)).toBe(10);
-    expect(diaDeVencimentoInicial({} as any)).toBe(10);
-  });
-
-  it("cai no padrao quando a data e invalida", () => {
-    expect(diaDeVencimentoInicial({ creditData: { balanceDueDate: "amanha" } } as any)).toBe(10);
+  it("sem dado, ou com dado invalido, nao inventa", () => {
+    expect(diaDeVencimentoDoBanco({ creditData: null } as any)).toBeNull();
+    expect(diaDeVencimentoDoBanco({ creditData: { balanceDueDate: null } } as any)).toBeNull();
+    expect(diaDeVencimentoDoBanco({} as any)).toBeNull();
+    expect(diaDeVencimentoDoBanco({ creditData: { balanceDueDate: "amanha" } } as any)).toBeNull();
   });
 });
 

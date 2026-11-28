@@ -125,6 +125,19 @@ describe("pagamentoQueQuita", () => {
     expect(pagamentoQueQuita([quitacao, depois])).toEqual(depois);
   });
 
+  it("o pagamento que vem depois de coberto o total nao e desta fatura", () => {
+    // O caso real: a fatura de novembro, paga em 07/11, recebeu na lista o
+    // pagamento de 26/11 — que era o de dezembro, adiantado.
+    const adiantado = { ...quitacao, paymentDate: new Date("2026-08-26T00:00:00Z") };
+    expect(pagamentoQueQuita([adiantado, quitacao], 94.62)).toEqual(quitacao);
+  });
+
+  it("parcial e resto: quem cobre o total e o resto", () => {
+    const parcial = { ...quitacao, paymentDate: new Date("2026-08-10T00:00:00Z"), amount: 50 };
+    const resto = { ...quitacao, amount: 44.62 };
+    expect(pagamentoQueQuita([parcial, resto], 94.62)).toEqual(resto);
+  });
+
   it("aceita a quitacao de uma fatura parcelada", () => {
     // Parcelar a fatura e pagar a fatura: o debito existe na conta corrente e
     // precisa ser reconhecido como transferencia igual.

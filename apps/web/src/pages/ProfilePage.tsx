@@ -709,11 +709,6 @@ export function ProfilePage({
                               <Badge size="sm" variant={acc.customType ? "info" : "neutral"}>
                                 {ACCOUNT_TYPE_LABELS[acc.type]}
                               </Badge>
-                              {acc.type === "CREDIT" && acc.creditCardDueDay && (
-                                <span className="text-[10px] text-text-secondary tnum">
-                                  vence dia {acc.creditCardDueDay}
-                                </span>
-                              )}
                             </div>
                             {acc.excludedFromBalance && (
                               <span className="text-[10px] text-text-secondary">

@@ -236,14 +236,29 @@ export interface PagamentoDeFatura {
  *
  * `INSTALLMENT_PAYMENT` fica: parcelar a fatura tambem e pagar a fatura, e o
  * debito da parcela existe na conta corrente esperando ser reconhecido.
+ *
+ * Com o total da fatura em maos, quem quita e o primeiro que **completa** esse
+ * total: o Inter pendura na fatura ja paga o pagamento adiantado da seguinte (a
+ * de novembro, paga em 07/11, ganhou o de 26/11, que era o de dezembro), e ficar
+ * com o ultimo trocava a data do pagamento de novembro.
  */
-export function pagamentoQueQuita<T extends PagamentoDeFatura>(pagamentos: T[]): T | null {
-  const classificados = pagamentos.filter((p) => p.valueType !== "OTHER_PAYMENT");
+export function pagamentoQueQuita<T extends PagamentoDeFatura>(
+  pagamentos: T[],
+  total?: number | null
+): T | null {
+  const emOrdem = pagamentos
+    .filter((p) => p.valueType !== "OTHER_PAYMENT")
+    .sort((a, b) => new Date(a.paymentDate).getTime() - new Date(b.paymentDate).getTime());
+
+  if (total && total > 0) {
+    let soma = 0;
+    for (const pagamento of emOrdem) {
+      soma += pagamento.amount;
+      // Meio centavo de folga: e soma de float, nao tolerancia de valor.
+      if (soma >= total - 0.005) return pagamento;
+    }
+  }
 
   // Pagamento parcial e depois o resto: quem quita e o ultimo.
-  return (
-    [...classificados]
-      .sort((a, b) => new Date(a.paymentDate).getTime() - new Date(b.paymentDate).getTime())
-      .pop() ?? null
-  );
+  return emOrdem.pop() ?? null;
 }

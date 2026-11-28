@@ -11,7 +11,8 @@ import { EmptyState } from "../components/common/EmptyState";
 import { CreditCardIcon } from "../components/icons/Icons";
 import { CardLimitBar } from "../components/cards/CardLimitBar";
 import { useToast } from "../components/ui/Toast";
-import { calendarioDaFatura, diaEMes, prazo } from "../lib/cards";
+import { PagoEmParte } from "../components/cards/PagoEmParte";
+import { calendarioDaFatura, COR_DA_FATURA, diaEMes, prazo, ROTULO_DA_FATURA } from "../lib/cards";
 
 export function CardsPage() {
   const [cards, setCards] = useState<CreditCardDTO[] | null>(null);
@@ -26,8 +27,8 @@ export function CardsPage() {
       });
   }, []);
 
-  const totalAberto = (cards ?? []).reduce((s, c) => s + c.openBill.amount, 0);
-  const totalFechado = (cards ?? []).reduce((s, c) => s + (c.closedBill?.amount ?? 0), 0);
+  const totalAberto = (cards ?? []).reduce((s, c) => s + c.openBill.remaining, 0);
+  const totalFechado = (cards ?? []).reduce((s, c) => s + (c.closedBill?.remaining ?? 0), 0);
 
   return (
     <div className="flex flex-col gap-6 anim-fade-up">
@@ -77,8 +78,8 @@ export function CardsPage() {
                       <p className="text-[11px] text-text-secondary truncate">{card.institutionName}</p>
                     </div>
                   </div>
-                  <Badge variant="info" size="sm">
-                    Aberta
+                  <Badge variant={COR_DA_FATURA[card.openBill.status]} size="sm">
+                    {ROTULO_DA_FATURA[card.openBill.status]}
                   </Badge>
                 </div>
 
@@ -88,6 +89,7 @@ export function CardsPage() {
                     <Money value={card.openBill.amount} />
                   </span>
                   <span className="text-[11px] text-text-secondary">{calendarioDaFatura(card.openBill)}</span>
+                  <PagoEmParte bill={card.openBill} />
                 </div>
 
                 {card.closedBill && (
@@ -96,7 +98,7 @@ export function CardsPage() {
                       Fatura fechada vence {prazo(card.closedBill.dueDate)} ({diaEMes(card.closedBill.dueDate)})
                     </span>
                     <span className="font-display font-bold tnum">
-                      <Money value={card.closedBill.amount} />
+                      <Money value={card.closedBill.remaining} />
                     </span>
                   </div>
                 )}

@@ -11,6 +11,7 @@ const fatura = (over: Partial<CreditBillDTO> = {}): CreditBillDTO => ({
   status: "OPEN",
   paidAt: null,
   paidAmount: null,
+  remaining: over.amount ?? 0,
   transactionCount: 0,
   projectedInstallments: [],
   ...over,

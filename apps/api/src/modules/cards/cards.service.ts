@@ -36,8 +36,8 @@ function paraContaDoCartao(acc: ContaComItem): ContaDoCartao {
     institutionName: acc.institutionName || acc.item?.institutionName || "Outros",
     institutionImageUrl: acc.item?.institutionImageUrl ?? null,
     customImageUrl: acc.item?.customImageUrl ?? null,
-    // A tela de conta exige o dia; o padrao so cobre a conta rotulada como
-    // cartao antes de a regra existir.
+    // O dia vem do banco no sync; o padrao so cobre a conta que o usuario
+    // rotulou como cartao e da qual o banco nao informa vencimento.
     dueDay: acc.creditCardDueDay ?? DIA_DE_VENCIMENTO_PADRAO,
     closingDay: acc.creditCardClosingDay,
     creditLimit: numero(acc.creditLimit),

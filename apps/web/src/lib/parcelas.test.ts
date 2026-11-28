@@ -73,4 +73,15 @@ describe("descricaoDaParcela", () => {
       })
     ).toBe("prevista · vence 14/12/2026");
   });
+
+  it("a prevista de fatura ja paga se anuncia paga", () => {
+    expect(
+      descricaoDaParcela({
+        status: "PAID",
+        dueDate: "2026-12-14T00:00:00.000Z",
+        paidAt: "2026-11-26T03:00:00.000Z",
+        projected: true,
+      })
+    ).toBe("prevista · paga em 26/11/2026");
+  });
 });

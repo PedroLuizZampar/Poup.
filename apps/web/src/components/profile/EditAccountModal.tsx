@@ -17,15 +17,9 @@ export interface EditAccountModalProps {
   onSaved: (account: AccountDTO) => void;
 }
 
-/** O que o formulário assume quando a conta ainda não tem dia cadastrado. */
-const DIA_PADRAO = 10;
-
 export function EditAccountModal({ account, onClose, onSaved }: EditAccountModalProps) {
   const [name, setName] = useState("");
   const [type, setType] = useState<AccountType>("CHECKING");
-  const [dueDay, setDueDay] = useState<string>(String(DIA_PADRAO));
-  /** Vazio = estimativa do app (uma semana antes do vencimento). */
-  const [closingDay, setClosingDay] = useState<string>("");
   /**
    * O limite que vale, já preenchido: o digitado, ou o que o banco informa.
    * Salvar igual ao do banco (ou zerado) não grava limite manual — a conta
@@ -39,31 +33,18 @@ export function EditAccountModal({ account, onClose, onSaved }: EditAccountModal
     if (!account) return;
     setName(account.customName ?? "");
     setType(account.type);
-    // Nunca vazio: o campo é obrigatório em cartão, e um formulário que abre em
-    // branco convida a salvar em branco.
-    setDueDay(String(account.creditCardDueDay ?? DIA_PADRAO));
-    setClosingDay(account.creditCardClosingDay ? String(account.creditCardClosingDay) : "");
     setLimit(account.customCreditLimit ?? account.creditLimit ?? 0);
   }, [account]);
 
   if (!account) return null;
 
   const isCredit = type === "CREDIT";
-  const diaNumerico = Number(dueDay);
-  const diaInvalido =
-    isCredit && (!Number.isInteger(diaNumerico) || diaNumerico < 1 || diaNumerico > 31);
-  const fechamentoNumerico = closingDay.trim() === "" ? null : Number(closingDay);
-  const fechamentoInvalido =
-    isCredit &&
-    fechamentoNumerico !== null &&
-    (!Number.isInteger(fechamentoNumerico) || fechamentoNumerico < 1 || fechamentoNumerico > 31);
-  const invalido = diaInvalido || fechamentoInvalido;
   const limiteDoBanco = account.creditLimit;
   const limiteManual = limit > 0 && limit !== limiteDoBanco ? limit : null;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!account || invalido) return;
+    if (!account) return;
 
     try {
       setSaving(true);
@@ -73,11 +54,7 @@ export function EditAccountModal({ account, onClose, onSaved }: EditAccountModal
         // Escolher de volta o tipo que a Pluggy derivou é apagar a customização,
         // e não gravá-la: assim a conta volta a acompanhar o banco se ele mudar.
         customType: type === account.originalType ? null : type,
-        ...(isCredit && {
-          creditCardDueDay: diaNumerico,
-          creditCardClosingDay: fechamentoNumerico,
-          customCreditLimit: limiteManual,
-        }),
+        ...(isCredit && { customCreditLimit: limiteManual }),
       });
       toast.success("Conta atualizada.");
       onSaved(atualizada);
@@ -106,7 +83,6 @@ export function EditAccountModal({ account, onClose, onSaved }: EditAccountModal
             variant="primary"
             size="sm"
             loading={saving}
-            disabled={invalido}
           >
             Salvar
           </Button>
@@ -144,55 +120,7 @@ export function EditAccountModal({ account, onClose, onSaved }: EditAccountModal
           </p>
         </Field>
 
-        {/* Só cartão de crédito tem fatura, e aí o dia não pode faltar: é ele
-            que transforma o mês da parcela numa data de vencimento. */}
-        {isCredit && (
-          <Field
-            id="account-due-day"
-            label="Dia de vencimento da fatura"
-            required
-            error={diaInvalido ? "Informe um dia entre 1 e 31." : undefined}
-          >
-            <Input
-              id="account-due-day"
-              type="number"
-              min={1}
-              max={31}
-              required
-              value={dueDay}
-              onChange={(e) => setDueDay(e.target.value)}
-              hasError={diaInvalido}
-            />
-            <p className="text-[11px] text-text-secondary">
-              É a partir daqui que o app calcula o vencimento de cada parcela.
-            </p>
-          </Field>
-        )}
-
-        {isCredit && (
-          <Field
-            id="account-closing-day"
-            label="Dia de fechamento da fatura"
-            hint="Opcional"
-            error={fechamentoInvalido ? "Informe um dia entre 1 e 31." : undefined}
-          >
-            <Input
-              id="account-closing-day"
-              type="number"
-              min={1}
-              max={31}
-              value={closingDay}
-              onChange={(e) => setClosingDay(e.target.value)}
-              placeholder="Uma semana antes do vencimento"
-              hasError={fechamentoInvalido}
-            />
-            <p className="text-[11px] text-text-secondary">
-              Decide qual fatura está aberta e em qual delas cai cada compra. Em branco, o
-              app estima uma semana antes do vencimento.
-            </p>
-          </Field>
-        )}
-
+        {/* As datas da fatura vêm do banco: do cartão, só o limite é editável. */}
         {isCredit && (
           <Field
             id="account-credit-limit"

@@ -396,21 +396,19 @@ export function vencimentoDaFatura(billMonth: string | null, dueDay: number | nu
 }
 
 /**
- * O dia de vencimento com que uma conta de credito nasce.
- *
- * A Pluggy manda a data de vencimento da fatura corrente; o dia dela e o que
- * vale para as proximas. Sem esse dado, 10 — um numero comum, e sobretudo um
- * numero, porque a tela exige que o campo nunca fique vazio.
+ * O dia de vencimento que o banco informa: o da fatura mais recente, que e fato;
+ * sem fatura, o da data que a Pluggy manda para a corrente. Nulo quando nenhum
+ * dos dois veio — e ai o que esta gravado fica como esta.
  */
-export function diaDeVencimentoInicial(pAccount: Pick<PluggyAccount, "creditData">): number {
-  const bruta = pAccount?.creditData?.balanceDueDate;
-  if (!bruta) return DIA_DE_VENCIMENTO_PADRAO;
+export function diaDeVencimentoDoBanco(
+  pAccount: Pick<PluggyAccount, "creditData">,
+  faturaMaisRecente?: { dueDate: Date } | null
+): number | null {
+  const bruta = faturaMaisRecente?.dueDate ?? pAccount?.creditData?.balanceDueDate;
+  if (!bruta) return null;
 
   const data = bruta instanceof Date ? bruta : new Date(bruta);
-  if (Number.isNaN(data.getTime())) return DIA_DE_VENCIMENTO_PADRAO;
-
-  const dia = data.getUTCDate();
-  return dia >= 1 && dia <= 31 ? dia : DIA_DE_VENCIMENTO_PADRAO;
+  return Number.isNaN(data.getTime()) ? null : data.getUTCDate();
 }
 
 /**

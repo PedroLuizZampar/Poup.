@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   diaDeFechamentoEfetivo,
-  diaDeFechamentoInicial,
+  diaDeFechamentoDoBanco,
   faturaDoDia,
   fechamentoDaFatura,
   resumoDoLimite,
@@ -66,14 +66,22 @@ describe("diaDeFechamentoEfetivo", () => {
   });
 });
 
-describe("diaDeFechamentoInicial", () => {
+describe("diaDeFechamentoDoBanco", () => {
   it("tira o dia do balanceCloseDate", () => {
-    expect(diaDeFechamentoInicial({ creditData: { balanceCloseDate: "2026-11-03" } } as any)).toBe(3);
+    expect(diaDeFechamentoDoBanco({ creditData: { balanceCloseDate: "2026-11-03" } } as any)).toBe(3);
+  });
+
+  it("a fatura mais recente vence a data da conta", () => {
+    expect(
+      diaDeFechamentoDoBanco({ creditData: { balanceCloseDate: "2026-11-03" } } as any, {
+        closingDate: new Date("2026-11-05T00:00:00Z"),
+      })
+    ).toBe(5);
   });
 
   it("nulo quando a Pluggy nao manda", () => {
-    expect(diaDeFechamentoInicial({ creditData: null } as any)).toBeNull();
-    expect(diaDeFechamentoInicial({ creditData: { balanceCloseDate: "lixo" } } as any)).toBeNull();
+    expect(diaDeFechamentoDoBanco({ creditData: null } as any)).toBeNull();
+    expect(diaDeFechamentoDoBanco({ creditData: { balanceCloseDate: "lixo" } } as any)).toBeNull();
   });
 });
 

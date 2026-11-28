@@ -1,6 +1,6 @@
 import { prisma } from "../../prisma";
 import type { AccountDTO, AccountType } from "@poup/shared";
-import { AccountNotFoundError, UnprocessableError } from "../../lib/errors";
+import { AccountNotFoundError } from "../../lib/errors";
 import type { Scope } from "../../lib/scope";
 
 export { AccountNotFoundError };
@@ -73,9 +73,6 @@ export interface UpdateAccountInput {
   excludedFromBalance?: boolean;
   /** Null volta ao tipo que a Pluggy derivou. */
   customType?: AccountType | null;
-  creditCardDueDay?: number | null;
-  /** Null volta a estimativa de uma semana antes do vencimento. */
-  creditCardClosingDay?: number | null;
   /** Null volta ao limite que a instituicao informa. */
   customCreditLimit?: number | null;
 }
@@ -95,23 +92,6 @@ export async function updateAccount(
     throw new AccountNotFoundError();
   }
 
-  // O tipo efetivo **depois** deste PATCH — ele e quem decide se o dia de
-  // vencimento e obrigatorio, e ele depende de duas colunas. E por isso que
-  // esta regra vive aqui e nao no zod: o schema nao ve o que ja esta no banco.
-  const tipoEfetivo =
-    input.customType !== undefined
-      ? (input.customType ?? existing.type)
-      : resolveAccountType(existing);
-
-  const diaEfetivo =
-    input.creditCardDueDay !== undefined ? input.creditCardDueDay : existing.creditCardDueDay;
-
-  if (tipoEfetivo === "CREDIT" && diaEfetivo == null) {
-    throw new UnprocessableError(
-      "Informe o dia de vencimento da fatura (1 a 31) para uma conta de cartão de crédito."
-    );
-  }
-
   await prisma.account.update({
     where: { id },
     data: {
@@ -120,16 +100,6 @@ export async function updateAccount(
         excludedFromBalance: input.excludedFromBalance,
       }),
       ...(input.customType !== undefined && { customType: input.customType }),
-      // O dia sobrevive a uma troca de tipo: quem volta para cartao de credito
-      // reencontra o que tinha cadastrado, em vez de digitar de novo.
-      ...(input.creditCardDueDay !== undefined && {
-        creditCardDueDay: input.creditCardDueDay,
-      }),
-      // O sync preenche o fechamento so quando ele esta vazio — entao o que o
-      // usuario grava aqui fica. Apagar devolve a vaga ao proximo sync.
-      ...(input.creditCardClosingDay !== undefined && {
-        creditCardClosingDay: input.creditCardClosingDay,
-      }),
       ...(input.customCreditLimit !== undefined && {
         customCreditLimit: input.customCreditLimit,
       }),

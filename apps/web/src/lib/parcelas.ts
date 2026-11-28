@@ -19,6 +19,9 @@ export function descricaoDaParcela(
   // A parcela que o banco ja cobra mas o conector ainda nao mandou: diz que e
   // previsao, para ninguem procurar por ela na fatura e nao achar.
   if (parcela.projected) {
+    if (parcela.status === "PAID" && parcela.paidAt) {
+      return `prevista · paga em ${formatDate(parcela.paidAt)}`;
+    }
     return parcela.dueDate ? `prevista · vence ${formatDate(parcela.dueDate)}` : "prevista";
   }
 

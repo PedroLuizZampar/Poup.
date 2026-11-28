@@ -47,7 +47,7 @@ export function alertasDoCartao(card: CreditCardDTO, agora: Date): AlertaDoCarta
   const hoje = inicioDoDia(agora).getTime();
 
   const fechada = card.closedBill;
-  if (fechada && fechada.amount > 0) {
+  if (fechada && fechada.remaining > 0) {
     const faltam = Math.round((new Date(fechada.dueDate).getTime() - hoje) / DIA_MS);
     const mes = nomeDoMes(fechada.month);
 
@@ -55,7 +55,7 @@ export function alertasDoCartao(card: CreditCardDTO, agora: Date): AlertaDoCarta
       const quando = faltam <= 0 ? "hoje" : faltam === 1 ? "amanhã" : `em ${faltam} dias`;
       alertas.push({
         title: `Fatura de ${mes} do ${card.name} vence dia ${diaEMes(fechada.dueDate)}`,
-        body: `A fatura de ${reais(fechada.amount)} vence ${quando}.${
+        body: `A fatura de ${reais(fechada.remaining)} vence ${quando}.${
           card.minimumPayment ? ` Pagamento mínimo: ${reais(card.minimumPayment)}.` : ""
         }`,
         severity: faltam <= 1 ? "ERROR" : "WARNING",

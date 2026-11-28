@@ -46,9 +46,10 @@ export async function sincronizarFaturas(
 
   for (const bill of resposta.results) {
     // A Pluggy pode devolver varios pagamentos por fatura, e nem todo lancamento
-    // ali e dinheiro que o usuario mandou: um estorno de compra tambem chega
-    // como pagamento. Quem separa os dois e `pagamentoQueQuita`.
-    const quitacao = pagamentoQueQuita(bill.payments ?? []);
+    // ali e dinheiro que o usuario mandou para esta fatura: um estorno de compra
+    // tambem chega como pagamento, e o adiantado da fatura seguinte tambem. Quem
+    // separa e `pagamentoQueQuita`.
+    const quitacao = pagamentoQueQuita(bill.payments ?? [], bill.totalAmount);
 
     const dados = {
       userId,
