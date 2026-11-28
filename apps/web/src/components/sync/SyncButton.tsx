@@ -1,6 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, ButtonSize } from "../ui/Button";
 import { ChevronDownIcon, RefreshIcon } from "../icons/Icons";
+
+/** Distância mínima entre o menu e a borda da tela. */
+const MARGEM_DA_TELA = 12;
 
 export interface SyncButtonProps {
   /** Sincronização normal: só o que mudou na janela recente. */
@@ -38,6 +41,25 @@ export function SyncButton({
 }: SyncButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // O menu alinha à direita do botão, mas é mais largo que ele: no celular, com
+  // o botão na metade esquerda da linha, ele vazava para fora da tela. Mede
+  // antes de pintar e empurra de volta para dentro.
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    function encaixar() {
+      const container = containerRef.current?.getBoundingClientRect();
+      const menu = menuRef.current;
+      if (!container || !menu) return;
+      const maximo = document.documentElement.clientWidth - menu.offsetWidth - MARGEM_DA_TELA;
+      const esquerda = Math.max(MARGEM_DA_TELA, Math.min(container.right - menu.offsetWidth, maximo));
+      menu.style.left = `${esquerda - container.left}px`;
+    }
+    encaixar();
+    window.addEventListener("resize", encaixar);
+    return () => window.removeEventListener("resize", encaixar);
+  }, [isOpen]);
 
   // Fecha em clique externo. O menu não é modal: ele não deve prender o foco
   // nem escurecer a tela para uma escolha de duas linhas.
@@ -100,8 +122,9 @@ export function SyncButton({
 
       {isOpen && (
         <div
+          ref={menuRef}
           role="menu"
-          className="absolute right-0 mt-2 w-64 rounded-card bg-surface p-1.5 shadow-sh3 border border-border anim-fade-down z-50"
+          className="absolute left-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-card bg-surface p-1.5 shadow-sh3 border border-border anim-fade-down z-50"
         >
           <button
             type="button"

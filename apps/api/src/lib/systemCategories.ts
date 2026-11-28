@@ -48,11 +48,19 @@ export async function ensureSystemCategories(
 ): Promise<SystemCategoryIds> {
   const ids = {} as SystemCategoryIds;
 
-  for (const def of SYSTEM_CATEGORY_DEFS) {
-    const byKey = await client.category.findFirst({
-      where: { householdId, systemKey: def.systemKey },
-      select: { id: true },
-    });
+  // As tres leituras juntas: quase sempre as tres existem, e em serie elas eram
+  // tres idas ao banco em toda listagem do app.
+  const existentes = await Promise.all(
+    SYSTEM_CATEGORY_DEFS.map((def) =>
+      client.category.findFirst({
+        where: { householdId, systemKey: def.systemKey },
+        select: { id: true },
+      })
+    )
+  );
+
+  for (const [i, def] of SYSTEM_CATEGORY_DEFS.entries()) {
+    const byKey = existentes[i];
     if (byKey) {
       ids[def.systemKey] = byKey.id;
       continue;

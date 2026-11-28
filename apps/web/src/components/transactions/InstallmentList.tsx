@@ -86,7 +86,8 @@ export function InstallmentList({ transactionId, destacar }: InstallmentListProp
         return (
           <div
             key={parcela.id}
-            className={`flex items-center justify-between gap-3 text-[11px] px-1.5 py-1 rounded-ctl
+            className={`flex items-center justify-between gap-3 text-[11px] px-1.5 py-1 rounded-ctl ${
+              destacada ? "bg-primary-soft" : ""
             }`}
           >
             <span className="flex items-center gap-1.5 shrink-0">

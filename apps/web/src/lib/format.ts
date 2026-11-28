@@ -16,6 +16,10 @@ export function formatCurrency(amount: number, options?: { showSign?: boolean })
   return amount < 0 ? `- ${formatted}` : formatted;
 }
 
+/** Um so: `toLocaleDateString` monta um formatador por chamada, e a lista de
+ *  transacoes formata centenas de datas por vez. */
+const diaUtcFormatter = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" });
+
 /**
  * O dia de uma data, em UTC.
  *
@@ -35,7 +39,7 @@ export function formatDate(dateVal: string | Date): string {
   if (!dateVal) return "";
   const date = typeof dateVal === "string" ? new Date(dateVal) : dateVal;
   if (isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("pt-BR", { timeZone: "UTC" });
+  return diaUtcFormatter.format(date);
 }
 
 /**

@@ -28,6 +28,7 @@ import { CardSkeleton, TableRowSkeleton } from "../components/common/Skeleton";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { ProgressBar } from "../components/ui/ProgressBar";
+import { InstallmentBadge } from "../components/transactions/InstallmentBadge";
 import { CategoryTile } from "../components/ui/CategoryTile";
 import { InstitutionLogo } from "../components/ui/InstitutionLogo";
 import { MonthlyFlowChart } from "../components/dashboard/MonthlyFlowChart";
@@ -363,8 +364,9 @@ export function DashboardPage() {
                           <p className="font-semibold text-xs md:text-sm text-text-primary truncate">
                             {tx.description}
                           </p>
-                          <span className="text-xs text-text-secondary">
+                          <span className="text-xs text-text-secondary flex items-center gap-1.5 flex-wrap">
                             {tx.categoryName || "Sem categoria"} <span aria-hidden="true">·</span> {formatDate(tx.date)}
+                            <InstallmentBadge transaction={tx} />
                           </span>
                         </div>
                       </div>

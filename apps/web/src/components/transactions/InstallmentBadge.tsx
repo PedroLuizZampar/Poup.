@@ -3,16 +3,6 @@ import type { TransactionDTO } from "@poup/shared";
 
 export interface InstallmentBadgeProps {
   transaction: TransactionDTO;
-  /**
-   * Quantas parcelas desta compra a lista ja reuniu nesta linha.
-   *
-   * Muda o que o selo diz, porque a linha significa coisas diferentes nos dois
-   * casos: quando a lista reuniu a compra inteira, a linha **e** a compra e o
-   * selo anuncia o parcelamento ("8x"); quando so uma parcela esta ali — o
-   * painel e a tela de categorias filtram por mes —, a linha e aquela parcela e
-   * o selo diz qual ela e ("3/8").
-   */
-  agrupadas?: number;
 }
 
 /**
@@ -27,20 +17,15 @@ export interface InstallmentBadgeProps {
  * era uma lista de oito parcelas espremida numa linha de tabela. O modal tem
  * espaco, ja e o lugar do detalhe, e nao disputa clique com ninguem.
  */
-export function InstallmentBadge({ transaction, agrupadas }: InstallmentBadgeProps) {
+export function InstallmentBadge({ transaction }: InstallmentBadgeProps) {
   if (!transaction.installmentTotal) return null;
-
-  const compraInteira = (agrupadas ?? 1) > 1;
-  const rotulo = compraInteira
-    ? `${transaction.installmentTotal}x`
-    : `${transaction.installmentIndex}/${transaction.installmentTotal}`;
 
   return (
     <span
-      title={`Compra em ${transaction.installmentTotal} parcelas — abra a transação para ver todas`}
+      title={`Parcela ${transaction.installmentIndex} de ${transaction.installmentTotal} — abra a transação para ver todas`}
       className="shrink-0 text-[10px] font-bold tnum px-1.5 py-0.5 rounded-chip bg-surface-sunken border border-border text-text-secondary select-none"
     >
-      {rotulo}
+      {transaction.installmentIndex}/{transaction.installmentTotal}
     </span>
   );
 }
