@@ -33,7 +33,7 @@ export function ConectarClaudeSection() {
   const [criando, setCriando] = useState(false);
   const [revogando, setRevogando] = useState<string | null>(null);
   const [novo, setNovo] = useState<string | null>(null);
-  const [copiado, setCopiado] = useState<"token" | "comando" | null>(null);
+  const [copiado, setCopiado] = useState<"token" | "comando" | "link" | null>(null);
   const toast = useToast();
   const confirm = useConfirm();
   const origem = typeof window !== "undefined" ? window.location.origin : "";
@@ -80,7 +80,7 @@ export function ConectarClaudeSection() {
     }
   }
 
-  async function copiar(texto: string, qual: "token" | "comando") {
+  async function copiar(texto: string, qual: "token" | "comando" | "link") {
     try {
       await navigator.clipboard.writeText(texto);
       setCopiado(qual);
@@ -98,9 +98,41 @@ export function ConectarClaudeSection() {
             Conectar ao Claude
           </h2>
           <p className="text-xs text-text-secondary mt-0.5 leading-relaxed max-w-prose">
-            Gere um token para o Claude ler suas transações, categorias, faturas e relatórios pelo
-            MCP e te ajudar a economizar. O acesso é só de leitura: o Claude não altera nada no
-            app.
+            Deixe o Claude ler suas transações, categorias, faturas e relatórios pelo MCP e te
+            ajudar a economizar. O acesso é só de leitura: o Claude não altera nada no app.
+          </p>
+        </div>
+
+        {/* O caminho do celular e do claude.ai: só o link. O resto (registro,
+            login, permissão) o próprio cliente conduz pelo OAuth. */}
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-semibold text-text-secondary">
+            No app do Claude (celular, web ou desktop)
+          </span>
+          <p className="text-xs text-text-secondary leading-relaxed max-w-prose">
+            Adicione um conector personalizado com este link. O Claude vai abrir o Poup para você
+            entrar e permitir o acesso — não precisa de token.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <code className="flex-1 block text-xs break-all p-3 rounded-tile bg-surface-alt/50 border border-border text-text-primary select-all">
+              {enderecoDoMcp(origem)}
+            </code>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void copiar(enderecoDoMcp(origem), "link")}
+              iconLeft={copiado === "link" ? <CheckIcon className="w-3.5 h-3.5" /> : undefined}
+              className="self-start sm:self-center shrink-0"
+            >
+              {copiado === "link" ? "Copiado" : "Copiar link"}
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-semibold text-text-secondary">No Claude Code (terminal)</span>
+          <p className="text-xs text-text-secondary leading-relaxed max-w-prose">
+            Gere um token e rode o comando que aparece.
           </p>
         </div>
 
@@ -180,7 +212,8 @@ export function ConectarClaudeSection() {
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-text-primary truncate">{t.name}</p>
                   <p className="text-[11px] text-text-secondary tnum">
-                    {t.prefix}… · criado em {formatDateTime(t.createdAt)} ·{" "}
+                    {t.origin === "oauth" ? "autorizado pelo app" : `${t.prefix}…`} ·{" "}
+                    {t.origin === "oauth" ? "em" : "criado em"} {formatDateTime(t.createdAt)} ·{" "}
                     {t.lastUsedAt ? `usado em ${formatDateTime(t.lastUsedAt)}` : "nunca usado"}
                   </p>
                 </div>

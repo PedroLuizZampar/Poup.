@@ -752,10 +752,23 @@ export interface ApiTokenDTO {
   prefix: string;
   createdAt: string;
   lastUsedAt: string | null;
+  /**
+   * `personal`: gerado em "Gerar token", no Perfil. `oauth`: criado quando a
+   * pessoa autorizou um cliente MCP (o Claude no celular, por exemplo) pela
+   * tela de consentimento.
+   */
+  origin: "personal" | "oauth";
 }
 
 export interface CreateApiTokenResponse {
   /** O token em claro. Aparece so nesta resposta. */
   token: string;
   apiToken: ApiTokenDTO;
+}
+
+/** O que a tela de consentimento do OAuth precisa mostrar antes de autorizar. */
+export interface OAuthAuthorizationInfoDTO {
+  clientName: string;
+  /** O dominio para onde o codigo vai. E o que a pessoa deve conferir. */
+  redirectHost: string;
 }

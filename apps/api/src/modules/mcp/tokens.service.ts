@@ -54,6 +54,7 @@ function paraDTO(row: {
   prefix: string;
   createdAt: Date;
   lastUsedAt: Date | null;
+  clientId: string | null;
 }): ApiTokenDTO {
   return {
     id: row.id,
@@ -61,6 +62,7 @@ function paraDTO(row: {
     prefix: row.prefix,
     createdAt: row.createdAt.toISOString(),
     lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
+    origin: row.clientId ? "oauth" : "personal",
   };
 }
 
@@ -73,7 +75,8 @@ export async function listarTokens(userId: string): Promise<ApiTokenDTO[]> {
 }
 
 export async function criarToken(userId: string, nome: string): Promise<CreateApiTokenResponse> {
-  const existentes = await prisma.apiToken.count({ where: { userId } });
+  // So os pessoais contam: os de OAuth tem teto proprio, em `oauth.service`.
+  const existentes = await prisma.apiToken.count({ where: { userId, clientId: null } });
   if (existentes >= MAX_TOKENS_POR_USUARIO) {
     throw new BadRequestError(
       `Você já tem ${MAX_TOKENS_POR_USUARIO} tokens. Revogue um que não usa mais antes de criar outro.`
@@ -113,9 +116,11 @@ export async function autenticarToken(
 
   const row = await prisma.apiToken.findUnique({
     where: { tokenHash: hashDoToken(token) },
-    select: { id: true, userId: true, lastUsedAt: true },
+    select: { id: true, userId: true, lastUsedAt: true, expiresAt: true },
   });
   if (!row) return null;
+  // O token de OAuth vence em uma hora; quem renova e o refresh token.
+  if (row.expiresAt && row.expiresAt <= agora) return null;
 
   const velho =
     !row.lastUsedAt || agora.getTime() - row.lastUsedAt.getTime() > INTERVALO_DE_ULTIMO_USO_MS;

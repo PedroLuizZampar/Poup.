@@ -150,10 +150,11 @@ model User {
   categorySuggestions CategorySuggestion[]
   creditCardBills     CreditCardBill[]
   goalsCreated        Goal[]
-  household           Household            @relation(fields: [householdId], references: [id])
-  invitesSent         HouseholdInvite[]    @relation("InvitesSent")
-  invitesReceived     HouseholdInvite[]    @relation("InvitesReceived")
+  household           Household                @relation(fields: [householdId], references: [id])
+  invitesSent         HouseholdInvite[]        @relation("InvitesSent")
+  invitesReceived     HouseholdInvite[]        @relation("InvitesReceived")
   apiTokens           ApiToken[]
+  oauthCodes          OAuthAuthorizationCode[]
 
   @@index([householdId])
 }
@@ -491,19 +492,70 @@ model RateLimitHit {
 /// So o hash e guardado. O token em claro aparece uma unica vez, na criacao: se
 /// a pessoa perder, revoga e cria outro.
 model ApiToken {
-  id         String    @id @default(uuid())
-  userId     String
-  /// Rotulo dado pela pessoa ("Claude Code no notebook").
-  name       String
+  id               String    @id @default(uuid())
+  userId           String
+  /// Rotulo dado pela pessoa ("Claude Code no notebook"), ou o nome do cliente
+  /// OAuth que pediu o acesso.
+  name             String
   /// SHA-256 do token, em hex. Token aleatorio de 256 bits nao precisa de sal
   /// nem de hash lento: nao ha dicionario contra o qual adivinhar.
-  tokenHash  String    @unique
+  tokenHash        String    @unique
   /// O comeco do token, para a pessoa reconhecer qual e qual na lista.
-  prefix     String
-  lastUsedAt DateTime?
-  createdAt  DateTime  @default(now())
+  prefix           String
+  lastUsedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  /// Preenchido quando o token nasceu de uma autorizacao OAuth (o Claude no
+  /// celular, por exemplo), e nao de "Gerar token" no Perfil. A linha e a
+  /// mesma de proposito: revogar na lista corta os dois tipos do mesmo jeito.
+  clientId         String?
+  /// Vencimento do token de acesso. Nulo no token pessoal, que vale ate ser
+  /// revogado; o de OAuth dura uma hora e e renovado pelo refresh token.
+  expiresAt        DateTime?
+  /// SHA-256 do refresh token. Rotaciona a cada renovacao: o antigo para de
+  /// valer no momento em que o novo e emitido.
+  refreshTokenHash String?   @unique
+  refreshExpiresAt DateTime?
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client OAuthClient? @relation(fields: [clientId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([clientId])
+}
+
+/// Um cliente OAuth registrado pelo registro dinamico (RFC 7591).
+///
+/// E assim que um cliente MCP que so recebeu o link (`/api/mcp`) se apresenta:
+/// descobre o servidor de autorizacao pelos metadados, registra-se aqui e so
+/// entao manda a pessoa para a tela de autorizacao. O registro e aberto, como
+/// a especificacao pede; quem decide o acesso e a pessoa, na tela de consentimento.
+model OAuthClient {
+  id           String   @id @default(uuid())
+  /// O nome que o proprio cliente declarou. Nao e confiavel: a tela de
+  /// consentimento mostra tambem o dominio para onde o codigo vai.
+  name         String
+  redirectUris String[]
+  createdAt    DateTime @default(now())
+
+  tokens ApiToken[]
+  codes  OAuthAuthorizationCode[]
+}
+
+/// O codigo de autorizacao: vale dez minutos e uma unica troca por token.
+model OAuthAuthorizationCode {
+  id            String   @id @default(uuid())
+  codeHash      String   @unique
+  clientId      String
+  userId        String
+  redirectUri   String
+  /// PKCE (S256). Sem ele o codigo interceptado no redirecionamento bastaria.
+  codeChallenge String
+  scope         String?
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  client OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
 }

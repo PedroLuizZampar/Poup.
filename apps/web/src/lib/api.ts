@@ -38,6 +38,7 @@ import type {
   ProjectionDTO,
   ApiTokenDTO,
   CreateApiTokenResponse,
+  OAuthAuthorizationInfoDTO,
 } from "@poup/shared";
 
 /**
@@ -133,7 +134,8 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     }
     const body = await res.json().catch(() => ({} as any));
     throw new ApiError(
-      body.error || "Ocorreu um erro na requisição",
+      // `error_description` e o formato dos endpoints de OAuth.
+      body.error_description || body.error || "Ocorreu um erro na requisição",
       res.status,
       body.field,
       body.code
@@ -634,4 +636,23 @@ export async function createMcpToken(name: string): Promise<CreateApiTokenRespon
 
 export async function revokeMcpToken(id: string): Promise<void> {
   await request(`/mcp/tokens/${id}`, { method: "DELETE" });
+}
+
+// ==========================================
+// OAuth (tela de consentimento do MCP)
+// ==========================================
+
+export async function fetchOAuthAuthorizationInfo(query: string): Promise<OAuthAuthorizationInfoDTO> {
+  return request<OAuthAuthorizationInfoDTO>(`/oauth/authorize/info${query}`);
+}
+
+export async function decideOAuthAuthorization(
+  query: string,
+  approved: boolean
+): Promise<{ redirectTo: string }> {
+  const params = Object.fromEntries(new URLSearchParams(query));
+  return request<{ redirectTo: string }>("/oauth/authorize/decision", {
+    method: "POST",
+    body: JSON.stringify({ ...params, approved }),
+  });
 }

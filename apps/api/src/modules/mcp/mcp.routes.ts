@@ -1,9 +1,10 @@
-import { NextFunction, Request, Response, Router } from "express";
+import express, { NextFunction, Request, Response, Router } from "express";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { resolveScope } from "../../lib/scope";
 import { asyncHandler } from "../../middleware/errorHandler";
 import { autenticarToken } from "./tokens.service";
 import { criarServidorMcp } from "./mcp.server";
+import { corsAberto, urlDosMetadadosDoRecurso } from "./oauth.routes";
 
 /**
  * O servidor MCP, em `/api/mcp`, pelo transporte "Streamable HTTP".
@@ -14,10 +15,16 @@ import { criarServidorMcp } from "./mcp.server";
  * mensagem inteira, monta o servidor do dono do token, responde e acaba. Todas
  * as ferramentas sao leituras curtas, entao nada se perde com isso.
  *
- * A autenticacao e o token pessoal (`poup_...`), e nao o JWT da sessao: e ele
- * que um cliente MCP guarda na configuracao.
+ * A autenticacao e um token `poup_...`: o pessoal, gerado no Perfil, ou o que
+ * o OAuth emite quando a pessoa autoriza um cliente que so recebeu o link. O
+ * JWT da sessao do app nao vale aqui.
+ *
+ * Montado fora do router da API, com CORS aberto: quem chama e cliente MCP, de
+ * qualquer origem, e a autenticacao nao depende de cookie.
  */
 export const mcpRouter = Router();
+mcpRouter.use(corsAberto);
+mcpRouter.use(express.json({ limit: "1mb" }));
 
 function erroJsonRpc(res: Response, status: number, message: string) {
   res.status(status).json({ jsonrpc: "2.0", error: { code: -32000, message }, id: null });
@@ -29,10 +36,17 @@ async function requireApiToken(req: Request, res: Response, next: NextFunction) 
 
   const userId = token ? await autenticarToken(token) : null;
   if (!userId) {
+    // E este cabecalho que faz um cliente que so tem o link descobrir o OAuth:
+    // ele segue os metadados, registra-se e manda a pessoa autorizar.
+    res.setHeader(
+      "WWW-Authenticate",
+      `Bearer resource_metadata="${urlDosMetadadosDoRecurso(req)}"` +
+        (token ? ', error="invalid_token"' : "")
+    );
     return erroJsonRpc(
       res,
       401,
-      "Token do Poup ausente ou inválido. Gere um em Perfil → Conectar ao Claude e envie em 'Authorization: Bearer poup_...'."
+      "Token do Poup ausente, inválido ou vencido. Conecte pelo OAuth ou gere um token em Perfil → Conectar ao Claude."
     );
   }
 
@@ -57,7 +71,7 @@ mcpRouter.post(
     });
 
     await server.connect(transport);
-    // O corpo ja chegou parseado pelo `express.json` do router da API.
+    // O corpo ja chegou parseado pelo `express.json` deste router.
     await transport.handleRequest(req, res, req.body);
   })
 );

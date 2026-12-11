@@ -15,6 +15,7 @@ import { ReportsPage } from "./pages/ReportsPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { CardsPage } from "./pages/CardsPage";
 import { CardDetailPage } from "./pages/CardDetailPage";
+import { OAuthConsentPage, CAMINHO_DO_CONSENTIMENTO } from "./pages/OAuthConsentPage";
 import { ThemeProvider } from "./context/ThemeContext";
 import { PrivacyProvider } from "./context/PrivacyContext";
 import { ToastProvider } from "./components/ui/Toast";
@@ -33,6 +34,15 @@ import { UpdateBanner } from "./components/common/UpdateBanner";
 function onboardingKey(userId: string): string {
   return `poup:onboarding_completed:${userId}`;
 }
+
+/**
+ * A tela de consentimento do OAuth fica fora do router e do layout: quem chega
+ * nela veio de outro aplicativo (o Claude, por exemplo) e precisa só de login e
+ * de uma pergunta. Sem login, a tela de entrada aparece primeiro e, com a
+ * sessão aberta, a URL — que não mudou — traz a pessoa de volta para cá.
+ */
+const ehConsentimentoOAuth = () =>
+  typeof window !== "undefined" && window.location.pathname === CAMINHO_DO_CONSENTIMENTO;
 
 export function App() {
   const [user, setUser] = useState<UserDTO | null>(null);
@@ -106,6 +116,8 @@ export function App() {
                 onGoToSignup={() => setAuthScreen("signup")}
               />
             )
+          ) : ehConsentimentoOAuth() ? (
+            <OAuthConsentPage user={user} onSwitchAccount={() => setUser(null)} />
           ) : showOnboarding ? (
             <OnboardingPage onFinish={handleFinishOnboarding} />
           ) : (

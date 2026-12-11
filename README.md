@@ -19,12 +19,13 @@ tipos que as duas pontas dividem).
 ## Conectar ao Claude (MCP)
 
 A API expõe um servidor MCP em `/api/mcp`, só de leitura, para o Claude
-analisar transações, categorias, faturas e relatórios. Gere um token em
-**Perfil → Conectar ao Claude** e rode o comando que aparece:
+analisar transações, categorias, faturas e relatórios.
 
-```bash
-claude mcp add --transport http poup https://SEU-DOMINIO/api/mcp --header "Authorization: Bearer poup_..."
-```
+- **Claude no celular, claude.ai ou desktop:** adicione um conector
+  personalizado com o link `https://SEU-DOMINIO/api/mcp`. O Claude abre o Poup
+  para você entrar e permitir o acesso (OAuth).
+- **Claude Code:** gere um token em **Perfil → Conectar ao Claude** e rode o
+  comando que aparece.
 
 Detalhes e lista de ferramentas em [`docs/MCP.md`](docs/MCP.md).
 

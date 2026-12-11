@@ -18,6 +18,7 @@ import { reportsRouter } from "./modules/reports/reports.routes";
 import { suggestionsRouter } from "./modules/categorization/suggestions.routes";
 import { householdRouter } from "./modules/household/household.routes";
 import { mcpRouter } from "./modules/mcp/mcp.routes";
+import { oauthRouter, wellKnownRouter } from "./modules/mcp/oauth.routes";
 import { mcpTokensRouter } from "./modules/mcp/tokens.routes";
 import { errorHandler } from "./middleware/errorHandler";
 import { ForbiddenError } from "./lib/errors";
@@ -136,12 +137,24 @@ apiRouter.use("/goals", goalsRouter);
 apiRouter.use("/notifications", notificationsRouter);
 apiRouter.use("/suggestions", suggestionsRouter);
 apiRouter.use("/household", householdRouter);
-// Os tokens antes do `/mcp`: la a autenticacao e o token pessoal, aqui e a
-// sessao do app. O Express casa prefixos na ordem em que foram montados.
+// A gestao dos tokens e do app: sessao (JWT) e o CORS restrito de sempre. O
+// `/api/mcp` em si e o OAuth sao montados fora deste router, mais abaixo.
 apiRouter.use("/mcp/tokens", mcpTokensRouter);
-apiRouter.use("/mcp", mcpRouter);
 
 apiRouter.get("/health", health);
+
+/**
+ * MCP e OAuth, antes do router da API e fora dele: quem chama sao clientes MCP
+ * de qualquer origem, e o CORS restrito do app os recusaria. Nenhuma destas
+ * rotas usa cookie. Os metadados do OAuth moram em `/.well-known`, na raiz,
+ * porque e la que a especificacao manda procurar.
+ *
+ * O `mcpRouter` so atende `/api/mcp` exato; `/api/mcp/tokens` passa por ele
+ * sem casar e chega ao router da API.
+ */
+app.use("/.well-known", wellKnownRouter);
+app.use("/api/oauth", oauthRouter);
+app.use("/api/mcp", mcpRouter);
 
 app.use("/api", apiRouter);
 

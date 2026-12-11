@@ -54,7 +54,7 @@ export default defineConfig({
         navigateFallback: "/index.html",
         // Uma navegação para `/api/...` não é navegação de app: deixá-la cair
         // no `index.html` transformaria um erro de API numa página em branco.
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         runtimeCaching: [
@@ -101,6 +101,10 @@ export default defineConfig({
       "/api": {
         target: "http://127.0.0.1:4000",
         changeOrigin: true,
+      },
+      // Os metadados do OAuth do MCP moram na raiz, fora de `/api`.
+      "/.well-known": {
+        target: "http://127.0.0.1:4000",
       },
     },
   },
