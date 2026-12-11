@@ -740,3 +740,22 @@ export interface ProjectionDTO {
   /** Receitas menos despesas. */
   balance: number;
 }
+
+/**
+ * Token pessoal de acesso ao servidor MCP. O valor em si nunca volta da API
+ * depois da criacao — so o comeco dele, para a pessoa reconhecer qual e qual.
+ */
+export interface ApiTokenDTO {
+  id: string;
+  name: string;
+  /** O comeco do token, como "poup_a1B2c3". */
+  prefix: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+export interface CreateApiTokenResponse {
+  /** O token em claro. Aparece so nesta resposta. */
+  token: string;
+  apiToken: ApiTokenDTO;
+}

@@ -36,6 +36,8 @@ import type {
   CreditCardDTO,
   CreditCardDetailDTO,
   ProjectionDTO,
+  ApiTokenDTO,
+  CreateApiTokenResponse,
 } from "@poup/shared";
 
 /**
@@ -613,4 +615,23 @@ export async function leaveHousehold(): Promise<HouseholdStateDTO> {
     method: "POST",
   });
   return res.household;
+}
+
+// ==========================================
+// MCP (tokens de acesso para o Claude)
+// ==========================================
+export async function fetchMcpTokens(): Promise<ApiTokenDTO[]> {
+  const res = await request<{ tokens: ApiTokenDTO[] }>("/mcp/tokens");
+  return res.tokens;
+}
+
+export async function createMcpToken(name: string): Promise<CreateApiTokenResponse> {
+  return request<CreateApiTokenResponse>("/mcp/tokens", {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+}
+
+export async function revokeMcpToken(id: string): Promise<void> {
+  await request(`/mcp/tokens/${id}`, { method: "DELETE" });
 }

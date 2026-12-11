@@ -16,6 +16,18 @@ visão financeira num espaço conjunto.
 Monorepo com npm workspaces: `apps/api`, `apps/web` e `packages/shared` (os
 tipos que as duas pontas dividem).
 
+## Conectar ao Claude (MCP)
+
+A API expõe um servidor MCP em `/api/mcp`, só de leitura, para o Claude
+analisar transações, categorias, faturas e relatórios. Gere um token em
+**Perfil → Conectar ao Claude** e rode o comando que aparece:
+
+```bash
+claude mcp add --transport http poup https://SEU-DOMINIO/api/mcp --header "Authorization: Bearer poup_..."
+```
+
+Detalhes e lista de ferramentas em [`docs/MCP.md`](docs/MCP.md).
+
 ## Rodando localmente
 
 ```bash

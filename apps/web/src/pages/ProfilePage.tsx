@@ -44,6 +44,7 @@ import { EditInstitutionImageModal } from "../components/profile/EditInstitution
 import { PluggyCredentialsModal } from "../components/profile/PluggyCredentialsModal";
 import { AddConnectionModal } from "../components/profile/AddConnectionModal";
 import { ContaConjuntaSection } from "../components/profile/ContaConjuntaSection";
+import { ConectarClaudeSection } from "../components/profile/ConectarClaudeSection";
 import { SyncButton } from "../components/sync/SyncButton";
 import { useToast } from "../components/ui/Toast";
 import { useConfirm } from "../components/ui/ConfirmDialog";
@@ -313,6 +314,8 @@ export function ProfilePage({
       </div>
 
       <ContaConjuntaSection household={user.household} onChanged={recarregarUsuario} />
+
+      <ConectarClaudeSection />
 
       {/* Preferências.
           O alternador de tema está aqui porque no mobile o header encolhe e

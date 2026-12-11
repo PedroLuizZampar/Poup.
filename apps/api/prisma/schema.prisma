@@ -153,6 +153,7 @@ model User {
   household           Household            @relation(fields: [householdId], references: [id])
   invitesSent         HouseholdInvite[]    @relation("InvitesSent")
   invitesReceived     HouseholdInvite[]    @relation("InvitesReceived")
+  apiTokens           ApiToken[]
 
   @@index([householdId])
 }
@@ -478,4 +479,31 @@ model RateLimitHit {
   resetAt DateTime
 
   @@index([resetAt])
+}
+
+/// Token pessoal de acesso ao servidor MCP (`/api/mcp`).
+///
+/// Existe porque o JWT de sessao nao serve para isso: ele expira, e um cliente
+/// MCP configurado uma vez (Claude Code, por exemplo) precisa de uma credencial
+/// que dure ate a pessoa revoga-la. Cada token e de um usuario e enxerga o que
+/// esse usuario enxerga no app — o espaco dele, e nada alem.
+///
+/// So o hash e guardado. O token em claro aparece uma unica vez, na criacao: se
+/// a pessoa perder, revoga e cria outro.
+model ApiToken {
+  id         String    @id @default(uuid())
+  userId     String
+  /// Rotulo dado pela pessoa ("Claude Code no notebook").
+  name       String
+  /// SHA-256 do token, em hex. Token aleatorio de 256 bits nao precisa de sal
+  /// nem de hash lento: nao ha dicionario contra o qual adivinhar.
+  tokenHash  String    @unique
+  /// O comeco do token, para a pessoa reconhecer qual e qual na lista.
+  prefix     String
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

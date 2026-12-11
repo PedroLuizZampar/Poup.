@@ -17,6 +17,8 @@ import { projectionRouter } from "./modules/projection/projection.routes";
 import { reportsRouter } from "./modules/reports/reports.routes";
 import { suggestionsRouter } from "./modules/categorization/suggestions.routes";
 import { householdRouter } from "./modules/household/household.routes";
+import { mcpRouter } from "./modules/mcp/mcp.routes";
+import { mcpTokensRouter } from "./modules/mcp/tokens.routes";
 import { errorHandler } from "./middleware/errorHandler";
 import { ForbiddenError } from "./lib/errors";
 
@@ -134,6 +136,10 @@ apiRouter.use("/goals", goalsRouter);
 apiRouter.use("/notifications", notificationsRouter);
 apiRouter.use("/suggestions", suggestionsRouter);
 apiRouter.use("/household", householdRouter);
+// Os tokens antes do `/mcp`: la a autenticacao e o token pessoal, aqui e a
+// sessao do app. O Express casa prefixos na ordem em que foram montados.
+apiRouter.use("/mcp/tokens", mcpTokensRouter);
+apiRouter.use("/mcp", mcpRouter);
 
 apiRouter.get("/health", health);
 
