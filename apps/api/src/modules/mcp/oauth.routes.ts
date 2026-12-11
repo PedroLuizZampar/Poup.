@@ -164,10 +164,10 @@ oauthRouter.get(
   asyncHandler(async (req, res) => {
     const pedido = lerPedido(req.query as Record<string, unknown>);
     const v = await validarPedido(pedido);
-    if (!v.ok && v.tipo === "pagina") {
+    if (v.tipo === "pagina") {
       return res.status(400).type("html").send(paginaDeErro(v.mensagem));
     }
-    if (!v.ok) return res.redirect(302, v.url);
+    if (v.tipo === "redirecionar") return res.redirect(302, v.url);
 
     const query = new URLSearchParams(
       Object.entries({ ...pedido, redirect_uri: v.redirectUri }).filter(

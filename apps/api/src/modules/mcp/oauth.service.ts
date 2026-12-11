@@ -152,24 +152,23 @@ export interface PedidoDeAutorizacao {
  *   erro na URL de retorno, que ja se sabe ser do cliente.
  */
 export async function validarPedido(p: PedidoDeAutorizacao): Promise<
-  | { ok: true; cliente: { id: string; name: string }; redirectUri: string }
-  | { ok: false; tipo: "pagina"; mensagem: string }
-  | { ok: false; tipo: "redirecionar"; url: string }
+  | { tipo: "ok"; cliente: { id: string; name: string }; redirectUri: string }
+  | { tipo: "pagina"; mensagem: string }
+  | { tipo: "redirecionar"; url: string }
 > {
-  if (!p.client_id) return { ok: false, tipo: "pagina", mensagem: "client_id ausente." };
+  if (!p.client_id) return { tipo: "pagina", mensagem: "client_id ausente." };
 
   const cliente = await prisma.oAuthClient.findUnique({ where: { id: p.client_id } });
-  if (!cliente) return { ok: false, tipo: "pagina", mensagem: "Cliente não registrado." };
+  if (!cliente) return { tipo: "pagina", mensagem: "Cliente não registrado." };
 
   // Com um redirect so registrado, o pedido pode omiti-lo; com varios, nao.
   const redirectUri =
     p.redirect_uri ?? (cliente.redirectUris.length === 1 ? cliente.redirectUris[0] : undefined);
   if (!redirectUri || !cliente.redirectUris.includes(redirectUri)) {
-    return { ok: false, tipo: "pagina", mensagem: "redirect_uri não registrado para este cliente." };
+    return { tipo: "pagina", mensagem: "redirect_uri não registrado para este cliente." };
   }
 
   const erro = (code: string, descricao: string) => ({
-    ok: false as const,
     tipo: "redirecionar" as const,
     url: urlDeRetorno(redirectUri, { error: code, error_description: descricao, state: p.state }),
   });
@@ -181,16 +180,14 @@ export async function validarPedido(p: PedidoDeAutorizacao): Promise<
     return erro("invalid_request", "PKCE obrigatório, com code_challenge_method=S256.");
   }
 
-  return { ok: true, cliente: { id: cliente.id, name: cliente.name }, redirectUri };
+  return { tipo: "ok", cliente: { id: cliente.id, name: cliente.name }, redirectUri };
 }
 
 export async function infoDoPedido(p: PedidoDeAutorizacao): Promise<OAuthAuthorizationInfoDTO> {
   const v = await validarPedido(p);
-  if (!v.ok) {
-    throw new OAuthError(
-      "invalid_request",
-      v.tipo === "pagina" ? v.mensagem : "Pedido de autorização inválido."
-    );
+  if (v.tipo === "pagina") throw new OAuthError("invalid_request", v.mensagem);
+  if (v.tipo === "redirecionar") {
+    throw new OAuthError("invalid_request", "Pedido de autorização inválido.");
   }
   return { clientName: v.cliente.name, redirectHost: new URL(v.redirectUri).host };
 }
@@ -207,10 +204,8 @@ export async function decidirPedido(
   agora: Date = new Date()
 ): Promise<string> {
   const v = await validarPedido(p);
-  if (!v.ok) {
-    if (v.tipo === "redirecionar") return v.url;
-    throw new OAuthError("invalid_request", v.mensagem);
-  }
+  if (v.tipo === "redirecionar") return v.url;
+  if (v.tipo === "pagina") throw new OAuthError("invalid_request", v.mensagem);
 
   if (!aprovado) {
     return urlDeRetorno(v.redirectUri, {
