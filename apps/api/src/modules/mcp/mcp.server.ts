@@ -58,7 +58,7 @@ Convenções:
 
 Para começar uma análise, chame visao_geral. Depois aprofunde com resumo_do_periodo, evolucao_por_categoria, gastos_por_estabelecimento, recorrencias_e_assinaturas, parcelamentos_em_aberto, cartões e faturas, e buscar_transacoes para ver linhas específicas.`;
 
-const arredondar = (v: number) => Math.round(v * 100) / 100;
+export const arredondar = (v: number) => Math.round(v * 100) / 100;
 
 function responder(dados: unknown): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(dados) }] };
@@ -116,9 +116,9 @@ const LEITURA = { readOnlyHint: true, openWorldHint: false } as const;
 // Formatacao
 // ---------------------------------------------------------------------------
 
-const soDia = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : null);
+export const soDia = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : null);
 
-function formatarTransacao(t: TransactionDTO, nomes: Map<string, string>) {
+export function formatarTransacao(t: TransactionDTO, nomes: Map<string, string>) {
   return {
     id: t.id,
     data: soDia(t.date),
@@ -139,7 +139,7 @@ function formatarTransacao(t: TransactionDTO, nomes: Map<string, string>) {
   };
 }
 
-function formatarFatura(f: CreditBillDTO) {
+export function formatarFatura(f: CreditBillDTO) {
   return {
     mes: f.month,
     fechamento: soDia(f.closingDate),
@@ -163,7 +163,7 @@ function formatarFatura(f: CreditBillDTO) {
   };
 }
 
-function formatarCartao(c: CreditCardDTO, nomes: Map<string, string>, detalhado: boolean) {
+export function formatarCartao(c: CreditCardDTO, nomes: Map<string, string>, detalhado: boolean) {
   return {
     id: c.accountId,
     nome: c.name,
@@ -192,7 +192,7 @@ function formatarCartao(c: CreditCardDTO, nomes: Map<string, string>, detalhado:
   };
 }
 
-function formatarLadoDaProjecao(lado: ProjectionSideDTO) {
+export function formatarLadoDaProjecao(lado: ProjectionSideDTO) {
   const grupo = { RECURRING: "recorrentes", INSTALLMENTS: "parcelas", AVERAGE: "media" } as const;
   return {
     total: lado.total,

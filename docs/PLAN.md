@@ -284,6 +284,11 @@ Poup/
     tela do cartão: o vencimento é o da fatura real (dia 12 no Inter, não o 10
     padrão da conta), a parcela é paga quando a montagem casou o pagamento
     (o Inter não manda `paidAt`), e a parcela prevista entra na lista e no total
+68. API de widgets em `/api/widgets` (só GET, só leitura): resumo, saldo, mês,
+    histórico, cartões e fatura, transações recentes, orçamentos, metas,
+    parcelamentos, assinaturas e projeção, prontos para widget de tela inicial.
+    Autentica com o mesmo token `poup_...` do MCP no cabeçalho, sem cache.
+    Detalhes em `docs/WIDGETS.md`
 
 ## Backlog (planejado, **não** implementado)
 

@@ -88,8 +88,9 @@ contas, pagamento de fatura e compra estornada ficam fora dos totais.
 - **Tokens.** Formato `poup_` + 32 bytes aleatórios (o refresh token do OAuth
   usa `poupr_`, e por isso nunca passa como token de acesso). O banco guarda só o
   SHA-256 (`ApiToken.tokenHash`) e os primeiros caracteres, para a lista. O
-  token autentica apenas `/api/mcp` — não abre o resto da API, e o JWT de
-  sessão não abre o MCP. Máximo de 10 por usuário. `lastUsedAt` é atualizado no
+  token autentica `/api/mcp` e a API de widgets (`/api/widgets`, só
+  leitura; veja [WIDGETS.md](WIDGETS.md)) — não abre o resto da API, e o JWT de
+  sessão não abre nenhum dos dois. Máximo de 10 por usuário. `lastUsedAt` é atualizado no
   máximo uma vez por hora.
 - **OAuth.** `oauth.service.ts` e `oauth.routes.ts`. O `/api/mcp` responde
   401 com `WWW-Authenticate: Bearer resource_metadata=...`; os metadados ficam

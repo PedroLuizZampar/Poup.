@@ -20,6 +20,7 @@ import { householdRouter } from "./modules/household/household.routes";
 import { mcpRouter } from "./modules/mcp/mcp.routes";
 import { oauthRouter, wellKnownRouter } from "./modules/mcp/oauth.routes";
 import { mcpTokensRouter } from "./modules/mcp/tokens.routes";
+import { widgetsRouter } from "./modules/widgets/widgets.routes";
 import { errorHandler } from "./middleware/errorHandler";
 import { ForbiddenError } from "./lib/errors";
 
@@ -155,6 +156,8 @@ apiRouter.get("/health", health);
 app.use("/.well-known", wellKnownRouter);
 app.use("/api/oauth", oauthRouter);
 app.use("/api/mcp", mcpRouter);
+// Widgets de tela inicial: token `poup_...` no cabecalho, CORS aberto, so GET.
+app.use("/api/widgets", widgetsRouter);
 
 app.use("/api", apiRouter);
 
