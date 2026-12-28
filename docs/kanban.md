@@ -15,11 +15,11 @@ _Última atualização: 28/12/2026._
 
 ## A fazer
 
-- (nada)
+- Conferir a API de widgets com um token real (rotas no ar; só o 401 sem token foi testado em produção) [Testes]
 
 ## Fazendo
 
-- API de widgets em `/api/widgets` ([WIDGETS.md](WIDGETS.md)) [Feature, Integração]
+- (nada)
 
 ## Em revisão
 
@@ -38,3 +38,4 @@ _Última atualização: 28/12/2026._
 - OAuth para conectar o Claude [Feature, Integração]
 - Erro de tipagem no build da Vercel [Bug]
 - Alertas de gastos [Feature]
+- API de widgets em `/api/widgets` ([WIDGETS.md](WIDGETS.md)) [Feature, Integração]
