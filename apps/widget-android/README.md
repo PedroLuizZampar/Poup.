@@ -1,6 +1,6 @@
 # Widget do Poup. para Android
 
-App nativo pequeno (APK de ~70 KB, sem dependências) que põe um resumo do Poup.
+App nativo pequeno (APK de ~100 KB, sem dependências) que põe um resumo do Poup.
 na tela inicial. Existe porque uma PWA não consegue criar widget no Android. Lê
 só `GET /api/widgets/resumo` ([docs/WIDGETS.md](../../docs/WIDGETS.md)).
 
