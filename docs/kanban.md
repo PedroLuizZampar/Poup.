@@ -23,7 +23,7 @@ _Última atualização: 28/12/2026._
 
 ## Em revisão
 
-- Widget para Android em `apps/widget-android` ([README](../apps/widget-android/README.md)): 1.0 funcionando no aparelho com token real; falta conferir a 1.2 (cofrinho e cartões no tamanho alto) e o merge [Feature, Design/UI]
+- (nada)
 
 ## Concluído
 
@@ -39,3 +39,4 @@ _Última atualização: 28/12/2026._
 - Erro de tipagem no build da Vercel [Bug]
 - Alertas de gastos [Feature]
 - API de widgets em `/api/widgets` ([WIDGETS.md](WIDGETS.md)) [Feature, Integração]
+- Widget para Android com cofrinho, cartões e orçamentos, em `apps/widget-android` ([README](../apps/widget-android/README.md)) [Feature, Design/UI]
