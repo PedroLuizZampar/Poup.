@@ -40,7 +40,7 @@ public class ConfigActivity extends Activity {
         aviso = (TextView) findViewById(R.id.aviso);
         conectar = (Button) findViewById(R.id.conectar);
         desconectar = (Button) findViewById(R.id.desconectar);
-        if (estado == null && cofre.origem() != null) endereco.setText(cofre.origem());
+        if (estado == null) endereco.setText(cofre.origem() != null ? cofre.origem() : getString(R.string.endereco_padrao));
         desconectar.setVisibility(cofre.conectado() ? View.VISIBLE : View.GONE);
 
         conectar.setOnClickListener(new View.OnClickListener() {
@@ -54,7 +54,7 @@ public class ConfigActivity extends Activity {
             public void onClick(View v) {
                 new Cofre(ConfigActivity.this).limpar();
                 PoupWidget.desenharTodos(ConfigActivity.this, false);
-                endereco.setText("");
+                endereco.setText(R.string.endereco_padrao);
                 token.setText("");
                 desconectar.setVisibility(View.GONE);
                 avisar("Desconectado. Para cortar o acesso de vez, revogue o token no Perfil do Poup.");
@@ -65,8 +65,13 @@ public class ConfigActivity extends Activity {
     private void tentar() {
         final String origem = Textos.origem(endereco.getText().toString());
         final String t = token.getText().toString().trim();
+        if (endereco.getText().toString().trim().startsWith("poup_")) {
+            endereco.setText("");
+            avisar("Isso é o token, e ele vai no segundo campo. Aqui vai o endereço do site do Poup.");
+            return;
+        }
         if (origem == null) {
-            avisar("Confira o endereço do Poup. Ele precisa ser https.");
+            avisar("No primeiro campo vai o endereço do site do Poup., como https://poup.exemplo.com");
             return;
         }
         if (!t.matches("poup_[A-Za-z0-9_-]+")) {
@@ -81,7 +86,7 @@ public class ConfigActivity extends Activity {
             public void run() {
                 String erro = null;
                 try {
-                    String resposta = Api.resumo(origem, t);
+                    String resposta = Api.buscar(origem, t);
                     new Cofre(ConfigActivity.this).conectar(origem, t, resposta);
                 } catch (Api.Falha e) {
                     erro = e.getMessage() + ". Confira o endereço e o token.";

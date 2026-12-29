@@ -2,7 +2,7 @@
 
 App nativo pequeno (APK de ~100 KB, sem dependências) que põe um resumo do Poup.
 na tela inicial. Existe porque uma PWA não consegue criar widget no Android. Lê
-só `GET /api/widgets/resumo` ([docs/WIDGETS.md](../../docs/WIDGETS.md)).
+`/resumo`, `/orcamentos` e `/transacoes` da API de widgets ([docs/WIDGETS.md](../../docs/WIDGETS.md)).
 
 ## O que mostra
 
@@ -10,7 +10,7 @@ só `GET /api/widgets/resumo` ([docs/WIDGETS.md](../../docs/WIDGETS.md)).
 | --- | --- |
 | Estreito (2 colunas) | Saldo e saldo do mês. |
 | Largo | Também entradas e saídas do mês e, se a altura deixar, a próxima fatura (em alerta a partir de 3 dias). |
-| Alto | Também quanto do que entrou já saiu, faturas abertas por cartão e orçamentos estourados. |
+| Alto | Também quanto do que entrou já saiu, faturas abertas (com dois cartões ou mais), orçamentos com barra e as últimas transações. A altura decide quantas linhas (`Textos.linhas`). |
 
 O olho oculta os valores e a seta atualiza. Tocar no resto abre o Poup. Atualiza
 sozinho a cada 30 minutos, o mínimo do Android. Sem internet, mantém o último
@@ -20,14 +20,15 @@ número e mostra de quando ele é. Segue o tema claro ou escuro do aparelho.
 
 1. Abra o `poup-widget.apk` no celular e permita a instalação (Android 8+).
 2. No Poup., em **Perfil → Conectar ao Claude**, gere um token "Widget do celular".
-3. Abra o **Poup. Widget**, cole o endereço do Poup. e o token, e toque em **Conectar**.
+3. Abra o **Poup. Widget**, confira o endereço, cole o token no segundo campo e toque em **Conectar**.
 4. Segure a tela inicial → **Widgets** → **Poup. Widget** e arraste.
 
 ## Segurança
 
 - Token e última resposta ficam cifrados com chave do Android Keystore, fora do backup.
 - Só `https`, sem seguir redirecionamento: o token não vai para outro endereço.
-- O domínio não está no código, porque o repositório é público.
+- O domínio não está no código, porque o repositório é público. O build o preenche com
+  `POUP_WIDGET_ENDERECO=https://... ./build.sh`.
 
 ## Compilar
 

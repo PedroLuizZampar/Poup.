@@ -7,7 +7,7 @@ import java.net.URL;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONException;
 
-/** A única requisição do widget. */
+/** As três leituras do widget. */
 final class Api {
     /** Mensagem curta, que cabe no cabeçalho do widget. */
     static final class Falha extends Exception {
@@ -20,11 +20,24 @@ final class Api {
 
     private Api() {}
 
-    /** Devolve o JSON de `/resumo`, já conferido. */
-    static String resumo(String origem, String token) throws Falha {
+    /** Devolve tudo que o widget desenha, num JSON só, já conferido. */
+    static String buscar(String origem, String token) throws Falha {
+        try {
+            String tudo = Resumo.juntar(
+                    ler(origem, token, "resumo"),
+                    ler(origem, token, "orcamentos"),
+                    ler(origem, token, "transacoes?limite=20"));
+            Resumo.ler(tudo); // só se guarda o que dá para desenhar
+            return tudo;
+        } catch (JSONException e) {
+            throw new Falha("Resposta inesperada");
+        }
+    }
+
+    private static String ler(String origem, String token, String rota) throws Falha {
         HttpsURLConnection c = null;
         try {
-            c = (HttpsURLConnection) new URL(origem + "/api/widgets/resumo").openConnection();
+            c = (HttpsURLConnection) new URL(origem + "/api/widgets/" + rota).openConnection();
             c.setConnectTimeout(15000);
             c.setReadTimeout(45000); // a função na Vercel pode acordar devagar
             // Um redirecionamento levaria o token junto para outro endereço.
@@ -40,11 +53,7 @@ final class Api {
             if (status == 429) throw new Falha("Muitas tentativas");
             if (status != 200) throw new Falha("Erro " + status);
 
-            String corpo = texto(c.getInputStream());
-            Resumo.ler(corpo); // só se guarda o que dá para desenhar
-            return corpo;
-        } catch (JSONException e) {
-            throw new Falha("Resposta inesperada");
+            return texto(c.getInputStream());
         } catch (IOException e) {
             throw new Falha("Sem conexão");
         } finally {

@@ -61,7 +61,7 @@ public class AtualizacaoJob extends JobService {
         String token = cofre.token();
         if (origem == null || token == null) return;
         try {
-            String resposta = Api.resumo(origem, token);
+            String resposta = Api.buscar(origem, token);
             // Desconectou ou trocou de token durante a busca: o resultado não vale mais.
             if (!token.equals(cofre.token())) return;
             cofre.guardar(resposta);

@@ -34,8 +34,8 @@ public class Testes {
         igual("22:00", Textos.idade(agora - 3600000L, agora, br));
         igual("27/12", Textos.idade(agora - 86400000L, agora, br));
 
-        igual("Nenhum orçamento estourado", Textos.orcamentos(0, 0));
-        igual("Orçamentos: 1 estourado, 2 em alerta", Textos.orcamentos(1, 2));
+        igual("", Textos.orcamentos(0, 0));
+        igual("1 estourado, 2 em alerta", Textos.orcamentos(1, 2));
 
         igual("https://poup.exemplo.com", Textos.origem(" https://Poup.exemplo.com/perfil?x=1 "));
         igual("https://poup.exemplo.com", Textos.origem("poup.exemplo.com"));
@@ -44,20 +44,36 @@ public class Testes {
         igual(null, Textos.origem("poup"));
 
         // O exemplo de docs/WIDGETS.md.
-        Resumo r = Resumo.ler("{\"atualizadoEm\":\"2026-12-28T23:50:00.000Z\",\"saldoTotal\":1234.56,"
+        Resumo r = Resumo.ler(Resumo.juntar("{\"atualizadoEm\":\"2026-12-28T23:50:00.000Z\",\"saldoTotal\":1234.56,"
                 + "\"mes\":{\"mes\":\"2026-12\",\"entradas\":4000,\"saidas\":2750.3,\"saldo\":1249.7,\"taxaDePoupanca\":31.2},"
                 + "\"cartoes\":{\"totalFaturasAbertas\":980.4,\"totalAPagar\":1500,"
                 + "\"proximoVencimento\":{\"cartao\":\"Nubank\",\"restante\":1500,\"vencimento\":\"2027-01-05\"},"
                 + "\"itens\":[{\"id\":\"x\",\"nome\":\"Nubank\",\"faturaAberta\":980.4,\"vencimento\":\"2027-02-05\",\"limiteDisponivel\":null},"
                 + "{\"id\":\"y\",\"nome\":\"Inter\",\"faturaAberta\":0,\"vencimento\":null,\"limiteDisponivel\":null}]},"
-                + "\"orcamentos\":{\"estourados\":1,\"emAlerta\":2}}");
+                + "\"orcamentos\":{\"estourados\":1,\"emAlerta\":2}}",
+                "{\"orcamentos\":[{\"categoria\":\"Lazer\",\"limite\":200,\"gasto\":50,\"percentual\":25,\"status\":\"ok\"},{\"categoria\":\"Mercado\",\"limite\":1000,\"gasto\":1120.6,\"percentual\":112.1,\"status\":\"exceeded\"}]}",
+                "{\"transacoes\":[{\"data\":\"2026-12-28\",\"descricao\":\"Padaria\",\"valor\":12.5,\"tipo\":\"despesa\"},{\"data\":\"2026-12-05\",\"descricao\":null,\"valor\":4000,\"tipo\":\"receita\"}]}"));
         igual(1234.56, r.saldoTotal);
         igual("Nubank", r.proxima.cartao);
         igual(2, r.cartoes.size());
         igual(null, r.cartoes.get(1).vencimento);
+        igual("Mercado", r.orcamentos.get(0).categoria);
+        igual(true, r.transacoes.get(1).entrada);
+        igual("Sem descrição", r.transacoes.get(1).descricao);
 
-        r = Resumo.ler("{\"atualizadoEm\":\"x\",\"saldoTotal\":-5,\"mes\":{\"entradas\":0,\"saidas\":0,\"saldo\":0},"
-                + "\"cartoes\":{\"proximoVencimento\":null,\"itens\":[]},\"orcamentos\":{\"estourados\":0,\"emAlerta\":0}}");
+        igual("R$ 1.121 de R$ 1.000", Textos.gastoDe(1120.6, 1000, 112.1, false));
+        igual("112%", Textos.gastoDe(1120.6, 1000, 112.1, true));
+
+        // Alto de verdade: um cartão não ganha lista, e as transações levam o resto.
+        igual("[0, 5, 5]", java.util.Arrays.toString(Textos.linhas(395, 27, 1, 9, 20)));
+        // Baixo: nada de linha pela metade.
+        igual("[0, 0, 0]", java.util.Arrays.toString(Textos.linhas(40, 27, 3, 9, 20)));
+        // Sem orçamentos, as transações preenchem.
+        igual("[2, 0, 10]", java.util.Arrays.toString(Textos.linhas(395, 27, 2, 0, 20)));
+
+        r = Resumo.ler(Resumo.juntar("{\"atualizadoEm\":\"x\",\"saldoTotal\":-5,\"mes\":{\"entradas\":0,\"saidas\":0,\"saldo\":0},"
+                + "\"cartoes\":{\"proximoVencimento\":null,\"itens\":[]},\"orcamentos\":{\"estourados\":0,\"emAlerta\":0}}",
+                "{\"orcamentos\":[]}", "{\"transacoes\":[]}"));
         igual(null, r.proxima);
         System.out.println(n + " testes ok");
     }

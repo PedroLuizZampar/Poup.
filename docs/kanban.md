@@ -23,7 +23,7 @@ _Última atualização: 28/12/2026._
 
 ## Em revisão
 
-- Widget para Android em `apps/widget-android` ([README](../apps/widget-android/README.md)): compilado e com testes de unidade; falta instalar e conferir num aparelho com token real [Feature, Design/UI]
+- Widget para Android em `apps/widget-android` ([README](../apps/widget-android/README.md)): 1.0 funcionando no aparelho com token real; falta conferir a 1.1 (orçamentos e transações no tamanho alto) e o merge [Feature, Design/UI]
 
 ## Concluído
 

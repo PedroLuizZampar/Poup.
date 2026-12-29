@@ -130,25 +130,49 @@ public class PoupWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.gasto_texto, "Saiu " + pct + "% do que entrou no mês");
         }
 
-        boolean alerta = r.estourados + r.emAlerta > 0;
-        String orc = Textos.orcamentos(r.estourados, r.emAlerta);
-        v.setViewVisibility(R.id.orcamentos, alerta ? View.GONE : View.VISIBLE);
-        v.setViewVisibility(R.id.orcamentos_alerta, alerta ? View.VISIBLE : View.GONE);
-        v.setTextViewText(R.id.orcamentos, orc);
-        v.setTextViewText(R.id.orcamentos_alerta, orc);
+        // O que sobra das partes fixas: 58 dp de margens e cabeçalho, 66 de saldo
+        // e, quando aparecem, a barra do mês e a próxima fatura.
+        float livre = altura - 58 - 66 * escala
+                - (barra ? 22 + 14 * escala : 0)
+                - (r.proxima != null ? 8 + 14 * escala : 0);
+        int[] n = Textos.linhas(livre, 12 + 15 * escala, r.cartoes.size(), r.orcamentos.size(), r.transacoes.size());
+        String pacote = c.getPackageName();
 
-        // O que sobra depois das partes fixas (56 dp de caixas, 160 dp de texto), em linhas de 28 dp.
-        int linhas = (int) ((altura - 56 - 160 * escala) / 28);
-        linhas = Math.max(0, Math.min(r.cartoes.size(), linhas));
         v.removeAllViews(R.id.cartoes);
-        v.setViewVisibility(R.id.cartoes_titulo, linhas > 0 ? View.VISIBLE : View.GONE);
-        for (int i = 0; i < linhas; i++) {
-            Resumo.Cartao k = r.cartoes.get(i);
-            RemoteViews linha = new RemoteViews(c.getPackageName(), R.layout.widget_cartao);
+        v.setViewVisibility(R.id.cartoes_titulo, n[0] > 0 ? View.VISIBLE : View.GONE);
+        for (Resumo.Cartao k : r.cartoes.subList(0, n[0])) {
+            RemoteViews linha = new RemoteViews(pacote, R.layout.widget_cartao);
             linha.setTextViewText(R.id.cartao_nome, k.nome);
             linha.setTextViewText(R.id.cartao_vencimento, Textos.diaMes(k.vencimento));
             linha.setTextViewText(R.id.cartao_valor, Textos.dinheiro(k.faturaAberta, oculto));
             v.addView(R.id.cartoes, linha);
+        }
+
+        v.removeAllViews(R.id.orcamentos);
+        v.setViewVisibility(R.id.orcamentos_cabeca, n[1] > 0 ? View.VISIBLE : View.GONE);
+        v.setTextViewText(R.id.orcamentos_alerta, Textos.orcamentos(r.estourados, r.emAlerta));
+        for (Resumo.Orcamento q : r.orcamentos.subList(0, n[1])) {
+            RemoteViews linha = new RemoteViews(pacote, R.layout.widget_orcamento);
+            linha.setTextViewText(R.id.orc_nome, q.categoria);
+            linha.setTextViewText(R.id.orc_valor, Textos.gastoDe(q.gasto, q.limite, q.percentual, oculto));
+            int qual = "exceeded".equals(q.status) ? R.id.orc_barra_estourado
+                    : "warning".equals(q.status) ? R.id.orc_barra_alerta : R.id.orc_barra_ok;
+            linha.setViewVisibility(qual, View.VISIBLE);
+            linha.setProgressBar(qual, 100, (int) Math.max(0, Math.min(100, Math.round(q.percentual))), false);
+            v.addView(R.id.orcamentos, linha);
+        }
+
+        v.removeAllViews(R.id.transacoes);
+        v.setViewVisibility(R.id.transacoes_titulo, n[2] > 0 ? View.VISIBLE : View.GONE);
+        for (Resumo.Transacao t : r.transacoes.subList(0, n[2])) {
+            RemoteViews linha = new RemoteViews(pacote, R.layout.widget_transacao);
+            linha.setTextViewText(R.id.tx_nome, t.descricao);
+            linha.setTextViewText(R.id.tx_data, Textos.diaMes(t.data));
+            int qual = t.entrada ? R.id.tx_entrada : R.id.tx_saida;
+            linha.setViewVisibility(R.id.tx_saida, t.entrada ? View.GONE : View.VISIBLE);
+            linha.setViewVisibility(R.id.tx_entrada, t.entrada ? View.VISIBLE : View.GONE);
+            linha.setTextViewText(qual, (t.entrada && !oculto ? "+ " : "") + Textos.dinheiro(t.valor, oculto));
+            v.addView(R.id.transacoes, linha);
         }
     }
 

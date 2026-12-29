@@ -7,7 +7,7 @@ vêm dos mesmos serviços.
 
 **Base:** `https://SEU-DOMINIO/api/widgets`
 
-Para Android já existe um widget pronto, que usa `/resumo`:
+Para Android já existe um widget pronto, que usa `/resumo`, `/orcamentos` e `/transacoes`:
 [`apps/widget-android`](../apps/widget-android/README.md).
 
 ## Autenticação
