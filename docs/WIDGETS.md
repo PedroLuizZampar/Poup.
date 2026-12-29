@@ -7,6 +7,9 @@ vêm dos mesmos serviços.
 
 **Base:** `https://SEU-DOMINIO/api/widgets`
 
+Para Android já existe um widget pronto, que usa `/resumo`:
+[`apps/widget-android`](../apps/widget-android/README.md).
+
 ## Autenticação
 
 O mesmo token pessoal do MCP: em **Perfil → Conectar ao Claude**, dê um nome

@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/fundo"
+    android:orientation="vertical"
+    android:paddingBottom="8dp"
+    android:paddingEnd="8dp"
+    android:paddingStart="16dp"
+    android:paddingTop="4dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="@null"
+            android:src="@drawable/logo"
+            android:tint="@color/marca" />
+
+        <TextView
+            android:id="@+id/situacao"
+            style="@style/Rotulo"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/problema"
+            style="@style/Rotulo"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:textColor="@color/alerta"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/ocultar"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:contentDescription="@string/ocultar"
+            android:scaleType="center"
+            android:src="@drawable/ic_olho" />
+
+        <ImageView
+            android:id="@+id/atualizar"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:contentDescription="@string/atualizar"
+            android:scaleType="center"
+            android:src="@drawable/ic_atualizar" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingEnd="8dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/Rotulo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/saldo" />
+
+            <TextView
+                android:id="@+id/saldo"
+                style="@style/Valor"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/saldo_mes"
+                style="@style/Rotulo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:gravity="end"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/Rotulo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/entradas" />
+
+            <TextView
+                android:id="@+id/entradas"
+                style="@style/Valor"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/entrada" />
+
+            <TextView
+                style="@style/Rotulo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/saidas" />
+
+            <TextView
+                android:id="@+id/saidas"
+                style="@style/Valor"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/saida" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/fatura"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal"
+        android:paddingEnd="8dp">
+        <TextView
+            android:id="@+id/fatura_texto"
+            style="@style/Rotulo"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1" />
+        <TextView
+            android:id="@+id/fatura_alerta"
+            style="@style/Rotulo"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1" android:textColor="@color/alerta" android:visibility="gone" />
+        <TextView
+            android:id="@+id/fatura_valor"
+            style="@style/Rotulo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="@color/texto" android:fontFamily="sans-serif-medium" />
+    </LinearLayout>
+</LinearLayout>

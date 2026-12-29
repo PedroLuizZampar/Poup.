@@ -13,6 +13,9 @@ visão financeira num espaço conjunto.
 - **Open Finance** — Pluggy, com as credenciais por usuário cifradas no banco
 - **Auth** — email e senha, JWT de sessão, senha com bcrypt
 
+`apps/widget-android` é o widget de tela inicial para Android, em Java nativo e
+fora dos workspaces ([README](apps/widget-android/README.md)).
+
 Monorepo com npm workspaces: `apps/api`, `apps/web` e `packages/shared` (os
 tipos que as duas pontas dividem).
 

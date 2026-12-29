@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Superfícies e textos do tema escuro de apps/web/src/index.css. Entrada,
+     saída e alerta são um tom abaixo dos do app: na tela inicial, sobre o papel
+     de parede, os originais ficam acesos demais. -->
+<resources>
+    <color name="superficie">#17181A</color>
+    <color name="superficie_alt">#1E2023</color>
+    <color name="borda">#2E323A</color>
+    <color name="texto">#E9EAEC</color>
+    <color name="texto_suave">#9A9DA3</color>
+    <color name="marca">#5DB88A</color>
+    <color name="sobre_marca">#0F0F10</color>
+    <color name="entrada">#6FC199</color>
+    <color name="saida">#E08F82</color>
+    <color name="alerta">#DDB06A</color>
+</resources>

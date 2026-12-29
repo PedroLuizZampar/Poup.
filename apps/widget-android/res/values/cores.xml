@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mesmos tokens de apps/web/src/index.css (tema claro). -->
+<resources>
+    <color name="superficie">#FAFCFB</color>
+    <color name="superficie_alt">#EFF5F2</color>
+    <color name="borda">#DEE7E1</color>
+    <color name="texto">#283832</color>
+    <color name="texto_suave">#55695F</color>
+    <color name="marca">#247A56</color>
+    <color name="sobre_marca">#FFFFFF</color>
+    <color name="entrada">#247A56</color>
+    <color name="saida">#B14C38</color>
+    <color name="alerta">#926224</color>
+    <color name="icone_fundo">#1F7A54</color>
+</resources>

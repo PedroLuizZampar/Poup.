@@ -23,7 +23,7 @@ _Última atualização: 28/12/2026._
 
 ## Em revisão
 
-- (nada)
+- Widget para Android em `apps/widget-android` ([README](../apps/widget-android/README.md)): compilado e com testes de unidade; falta instalar e conferir num aparelho com token real [Feature, Design/UI]
 
 ## Concluído
 
