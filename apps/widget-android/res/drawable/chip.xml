@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="26dp"
+    android:height="20dp"
+    android:viewportHeight="20"
+    android:viewportWidth="26">
+    <path
+        android:fillColor="@color/cartao_chip"
+        android:pathData="M4,0 H22 a4,4 0 0 1 4,4 V16 a4,4 0 0 1 -4,4 H4 a4,4 0 0 1 -4,-4 V4 a4,4 0 0 1 4,-4 Z" />
+    <path
+        android:pathData="M0,7 H9 V13 H0 M26,7 H17 V13 H26 M9,7 V0 M17,7 V0 M9,13 V20 M17,13 V20"
+        android:strokeColor="@color/cartao_ate"
+        android:strokeWidth="1.2" />
+</vector>

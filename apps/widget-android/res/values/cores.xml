@@ -12,4 +12,13 @@
     <color name="saida">#B14C38</color>
     <color name="alerta">#926224</color>
     <color name="icone_fundo">#1F7A54</color>
+    <color name="cofre_vazio">#E1ECE6</color>
+    <color name="cofre_cheio">#93C6AD</color>
+    <!-- O bloco do cartão é escuro nos dois temas; só o verde muda. -->
+    <color name="cartao_de">#2B7F5B</color>
+    <color name="cartao_ate">#1C5E43</color>
+    <color name="cartao_texto">#F4F9F6</color>
+    <color name="cartao_suave">#CFE2D9</color>
+    <color name="cartao_chip">#D8C28C</color>
+    <color name="cartao_trilho">#40FFFFFF</color>
 </resources>

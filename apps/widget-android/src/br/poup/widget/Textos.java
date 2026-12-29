@@ -82,42 +82,31 @@ final class Textos {
         return s.toString();
     }
 
-    /** Sem centavos, para caber dois valores na linha: `R$ 412 de R$ 500`. */
-    static String gastoDe(double gasto, double limite, double percentual, boolean oculto) {
-        if (oculto) return Math.round(percentual) + "%";
-        return inteiro(gasto) + " de " + inteiro(limite);
+    /** Quanto do que entrou ainda não saiu, de 0 a 1: o nível do cofrinho. */
+    static float nivel(double entradas, double saldoDoMes) {
+        if (entradas <= 0) return 0;
+        return (float) Math.max(0, Math.min(1, saldoDoMes / entradas));
     }
 
-    private static String inteiro(double v) {
-        String s = dinheiro(Math.round(v));
-        return s.substring(0, s.length() - 3);
+    /** "Inter Cartão de Crédito" vira "Inter": dentro do desenho de um cartão, o resto sobra. */
+    static String nomeDoCartao(String nome) {
+        String curto = nome.replaceFirst("(?i)\\s*cart[aã]o de cr[eé]dito\\s*", " ").trim();
+        return curto.isEmpty() ? nome : curto;
+    }
+
+    /** `Fatura aberta, vence em 15 dias`. */
+    static String fatura(boolean fechada, String vencimento, long agora) {
+        String s = fechada ? "Fatura fechada" : "Fatura aberta";
+        return vencimento == null ? s : vencimento(s + ",", diasAte(vencimento, agora));
     }
 
     /**
-     * Quantas linhas cabem de cada lista do widget alto: { cartões, orçamentos, transações }.
-     * Orçamentos levam até metade do espaço (e 3 linhas, se houver); as transações
-     * ficam com o resto, porque são a lista que nunca acaba.
+     * Quantos orçamentos cabem embaixo do cofrinho, que pede pelo menos 180 dp
+     * (com menos ele fica pequeno demais para o texto). No máximo 5: daí para cima
+     * a altura rende mais no cofrinho.
      */
-    static int[] linhas(float livre, float titulo, int cartoes, int orcamentos, int transacoes) {
-        int[] n = new int[3];
-        // Com um cartão só, a linha da próxima fatura já diz tudo.
-        if (cartoes > 1) {
-            n[0] = cabem(livre, titulo, LINHA, Math.min(cartoes, 4));
-            if (n[0] > 0) livre -= titulo + n[0] * LINHA;
-        }
-        int teto = Math.max(3, (int) (livre / 2 / LINHA_ORCAMENTO));
-        n[1] = cabem(livre, titulo, LINHA_ORCAMENTO, Math.min(orcamentos, teto));
-        if (n[1] > 0) livre -= titulo + n[1] * LINHA_ORCAMENTO;
-        n[2] = cabem(livre, titulo, LINHA, transacoes);
-        return n;
-    }
-
-    /** Alturas em dp de widget_cartao, widget_transacao e widget_orcamento. */
-    private static final int LINHA = 28;
-    private static final int LINHA_ORCAMENTO = 36;
-
-    private static int cabem(float livre, float titulo, int linha, int quantas) {
-        return Math.max(0, Math.min(quantas, (int) ((livre - titulo) / linha)));
+    static int orcamentosQueCabem(float livre, float titulo, int quantos) {
+        return Math.max(0, Math.min(Math.min(quantos, 5), (int) ((livre - titulo - 180) / 28)));
     }
 
     /** Maior corpo de letra (sp) em que o texto cabe na largura, já com a letra grande do sistema. */

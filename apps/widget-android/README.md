@@ -2,7 +2,7 @@
 
 App nativo pequeno (APK de ~100 KB, sem dependências) que põe um resumo do Poup.
 na tela inicial. Existe porque uma PWA não consegue criar widget no Android. Lê
-`/resumo`, `/orcamentos` e `/transacoes` da API de widgets ([docs/WIDGETS.md](../../docs/WIDGETS.md)).
+`/resumo`, `/cartoes` e `/orcamentos` da API de widgets ([docs/WIDGETS.md](../../docs/WIDGETS.md)).
 
 ## O que mostra
 
@@ -10,7 +10,7 @@ na tela inicial. Existe porque uma PWA não consegue criar widget no Android. L�
 | --- | --- |
 | Estreito (2 colunas) | Saldo e saldo do mês. |
 | Largo | Também entradas e saídas do mês e, se a altura deixar, a próxima fatura (em alerta a partir de 3 dias). |
-| Alto | Também quanto do que entrou já saiu, faturas abertas (com dois cartões ou mais), orçamentos com barra e as últimas transações. A altura decide quantas linhas (`Textos.linhas`). |
+| Alto | O cofrinho, cheio até o que sobra do que entrou no mês. Embaixo: saldo, entradas e saídas, os cartões (os dois que vencem primeiro, com fatura e limite usado) e até 5 orçamentos. |
 
 O olho oculta os valores e a seta atualiza. Tocar no resto abre o Poup. Atualiza
 sozinho a cada 30 minutos, o mínimo do Android. Sem internet, mantém o último

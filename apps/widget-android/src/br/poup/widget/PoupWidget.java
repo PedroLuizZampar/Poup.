@@ -50,7 +50,7 @@ public class PoupWidget extends AppWidgetProvider {
             if (json == null) return vazio(c, c.getString(R.string.conectar_toque));
             r = Resumo.ler(json);
         } catch (JSONException e) {
-            return vazio(c, c.getString(R.string.conectar_toque));
+            return vazio(c, "Atualizando…"); // resposta guardada por uma versão anterior
         }
 
         // Em pé, a célula tem a largura mínima e a altura máxima informadas.
@@ -69,6 +69,11 @@ public class PoupWidget extends AppWidgetProvider {
 
         cabecalho(c, v, cofre, atualizando, oculto, agora, largura);
 
+        if (alto && !estreito) {
+            grande(c, v, r, oculto, agora, largura, altura, escala);
+            return v;
+        }
+
         String saldo = Textos.dinheiro(r.saldoTotal, oculto);
         // Sobra do saldo: a largura menos as margens e, fora do compacto, a coluna da direita.
         float espaco = estreito ? largura - 32 : largura - 44 - 105 * escala;
@@ -81,7 +86,6 @@ public class PoupWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.entradas, Textos.dinheiro(r.entradas, oculto));
         v.setTextViewText(R.id.saidas, Textos.dinheiro(r.saidas, oculto));
         fatura(v, r, oculto, agora, altura >= 150 * escala);
-        if (alto) detalhes(c, v, r, oculto, altura, escala);
         return v;
     }
 
@@ -120,60 +124,100 @@ public class PoupWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.fatura_valor, Textos.dinheiro(r.proxima.restante, oculto));
     }
 
-    private static void detalhes(Context c, RemoteViews v, Resumo r, boolean oculto, int altura, float escala) {
-        // Com os valores ocultos o percentual também sai: ele conta a mesma história.
-        boolean barra = r.entradas > 0 && !oculto;
-        v.setViewVisibility(R.id.gasto, barra ? View.VISIBLE : View.GONE);
-        if (barra) {
-            int pct = (int) Math.round(r.saidas / r.entradas * 100);
-            v.setProgressBar(R.id.gasto_barra, 100, Math.max(0, Math.min(100, pct)), false);
-            v.setTextViewText(R.id.gasto_texto, "Saiu " + pct + "% do que entrou no mês");
+    /** O cofrinho, os cartões e os orçamentos. */
+    private static void grande(Context c, RemoteViews v, Resumo r, boolean oculto, long agora,
+            int largura, int altura, float escala) {
+        v.setTextViewText(R.id.saldo, Textos.dinheiro(r.saldoTotal, oculto));
+        v.setTextViewText(R.id.entradas, Textos.dinheiro(r.entradas, oculto));
+        v.setTextViewText(R.id.saidas, Textos.dinheiro(r.saidas, oculto));
+
+        // Partes fixas: 48 dp de margens e cabeçalho, mais o trio de valores.
+        float livre = altura - 48 - 8 - 34 * escala;
+        float alturaCartao = 12 + 57 + 41 * escala;
+        boolean cartoes = !r.cartoes.isEmpty() && livre - alturaCartao >= 130;
+        if (cartoes) {
+            livre -= alturaCartao;
+            if (r.cartoes.size() > 2) livre -= 4 + 14 * escala;
+        } else if (r.proxima != null) {
+            livre -= 8 + 14 * escala;
         }
+        fatura(v, r, oculto, agora, !cartoes);
+        cartoes(c, v, r, oculto, agora, cartoes, largura, escala);
+        float titulo = 12 + 14 * escala;
+        int n = Textos.orcamentosQueCabem(livre, titulo, r.orcamentos.size());
+        orcamentos(c, v, r, n);
+        if (n > 0) livre -= titulo + n * 28;
 
-        // O que sobra das partes fixas: 58 dp de margens e cabeçalho, 66 de saldo
-        // e, quando aparecem, a barra do mês e a próxima fatura.
-        float livre = altura - 58 - 66 * escala
-                - (barra ? 22 + 14 * escala : 0)
-                - (r.proxima != null ? 8 + 14 * escala : 0);
-        int[] n = Textos.linhas(livre, 12 + 15 * escala, r.cartoes.size(), r.orcamentos.size(), r.transacoes.size());
-        String pacote = c.getPackageName();
+        // O desenho cabe inteiro na caixa; o texto mede pela largura que ele terá.
+        float desenho = Math.min(largura - 32, livre * Cofrinho.PROPORCAO);
+        String sobra = Textos.dinheiro(r.saldoDoMes, oculto);
+        v.setImageViewBitmap(R.id.cofre_nivel, Cofrinho.nivel(c, Textos.nivel(r.entradas, r.saldoDoMes)));
+        v.setTextViewText(R.id.sobra, sobra);
+        v.setTextViewTextSize(R.id.sobra, TypedValue.COMPLEX_UNIT_SP, Textos.corpo(sobra, desenho * 0.56f, escala, 12, 34));
+        v.setTextViewText(R.id.sobra_rotulo, r.saldoDoMes < 0 ? "além do que entrou" : "sobram neste mês");
+        v.setViewVisibility(R.id.sobra_rotulo, desenho >= 190 * escala ? View.VISIBLE : View.GONE);
+        float densidade = c.getResources().getDisplayMetrics().density;
+        int descer = Math.round(desenho / Cofrinho.PROPORCAO * 0.16f * densidade);
+        v.setViewPadding(R.id.cofre_texto, 0, descer, 0, 0);
+    }
 
+    private static void cartoes(Context c, RemoteViews v, Resumo r, boolean oculto, long agora,
+            boolean mostrar, int largura, float escala) {
+        int n = mostrar ? Math.min(2, r.cartoes.size()) : 0;
         v.removeAllViews(R.id.cartoes);
-        v.setViewVisibility(R.id.cartoes_titulo, n[0] > 0 ? View.VISIBLE : View.GONE);
-        for (Resumo.Cartao k : r.cartoes.subList(0, n[0])) {
-            RemoteViews linha = new RemoteViews(pacote, R.layout.widget_cartao);
-            linha.setTextViewText(R.id.cartao_nome, k.nome);
-            linha.setTextViewText(R.id.cartao_vencimento, Textos.diaMes(k.vencimento));
-            linha.setTextViewText(R.id.cartao_valor, Textos.dinheiro(k.faturaAberta, oculto));
-            v.addView(R.id.cartoes, linha);
+        v.setViewVisibility(R.id.cartoes, n > 0 ? View.VISIBLE : View.GONE);
+        for (Resumo.Cartao k : r.cartoes.subList(0, n)) {
+            RemoteViews b = new RemoteViews(c.getPackageName(), R.layout.widget_cartao);
+            b.setTextViewText(R.id.cartao_nome, Textos.nomeDoCartao(k.nome));
+            // No bloco de meia largura não cabe "Fatura aberta" junto do prazo.
+            int dias = k.vencimento == null ? Integer.MAX_VALUE : Textos.diasAte(k.vencimento, agora);
+            String prazo = n == 1 || k.vencimento == null
+                    ? Textos.fatura(k.fechada, k.vencimento, agora)
+                    : Textos.vencimento("", dias).trim();
+            b.setTextViewText(R.id.cartao_vencimento, prazo);
+            if (dias <= 3) b.setTextColor(R.id.cartao_vencimento, 0xFFF2D29A); // o bloco é escuro nos dois temas
+            String valor = Textos.dinheiro(k.valor, oculto);
+            b.setTextViewText(R.id.cartao_valor, valor);
+            float espaco = n == 1 ? (largura - 60) * 0.55f : (largura - 32) / 2f - 32;
+            b.setTextViewTextSize(R.id.cartao_valor, TypedValue.COMPLEX_UNIT_SP, Textos.corpo(valor, espaco, escala, 12, 22));
+            b.setViewVisibility(R.id.cartao_limite, n == 1 && k.temLimite ? View.VISIBLE : View.GONE);
+            b.setTextViewText(R.id.cartao_limite, oculto
+                    ? Math.round(k.limiteUsado) + "% do limite"
+                    : Textos.dinheiro(k.limiteLivre) + " livres");
+            b.setViewVisibility(R.id.cartao_barra, k.temLimite ? View.VISIBLE : View.INVISIBLE);
+            b.setProgressBar(R.id.cartao_barra, 100, porcento(k.limiteUsado), false);
+            v.addView(R.id.cartoes, b);
         }
 
+        int resto = r.cartoes.size() - n;
+        boolean mais = mostrar && resto > 0;
+        v.setViewVisibility(R.id.cartoes_mais, mais ? View.VISIBLE : View.GONE);
+        if (mais) {
+            double soma = 0;
+            for (Resumo.Cartao k : r.cartoes.subList(n, r.cartoes.size())) soma += k.valor;
+            v.setTextViewText(R.id.cartoes_mais, "Mais " + resto + (resto == 1 ? " cartão: " : " cartões: ")
+                    + Textos.dinheiro(soma, oculto));
+        }
+    }
+
+    private static void orcamentos(Context c, RemoteViews v, Resumo r, int n) {
         v.removeAllViews(R.id.orcamentos);
-        v.setViewVisibility(R.id.orcamentos_cabeca, n[1] > 0 ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.orcamentos_cabeca, n > 0 ? View.VISIBLE : View.GONE);
         v.setTextViewText(R.id.orcamentos_alerta, Textos.orcamentos(r.estourados, r.emAlerta));
-        for (Resumo.Orcamento q : r.orcamentos.subList(0, n[1])) {
-            RemoteViews linha = new RemoteViews(pacote, R.layout.widget_orcamento);
+        for (Resumo.Orcamento q : r.orcamentos.subList(0, n)) {
+            RemoteViews linha = new RemoteViews(c.getPackageName(), R.layout.widget_orcamento);
             linha.setTextViewText(R.id.orc_nome, q.categoria);
-            linha.setTextViewText(R.id.orc_valor, Textos.gastoDe(q.gasto, q.limite, q.percentual, oculto));
+            linha.setTextViewText(R.id.orc_valor, Math.round(q.percentual) + "%");
             int qual = "exceeded".equals(q.status) ? R.id.orc_barra_estourado
                     : "warning".equals(q.status) ? R.id.orc_barra_alerta : R.id.orc_barra_ok;
             linha.setViewVisibility(qual, View.VISIBLE);
-            linha.setProgressBar(qual, 100, (int) Math.max(0, Math.min(100, Math.round(q.percentual))), false);
+            linha.setProgressBar(qual, 100, porcento(q.percentual), false);
             v.addView(R.id.orcamentos, linha);
         }
+    }
 
-        v.removeAllViews(R.id.transacoes);
-        v.setViewVisibility(R.id.transacoes_titulo, n[2] > 0 ? View.VISIBLE : View.GONE);
-        for (Resumo.Transacao t : r.transacoes.subList(0, n[2])) {
-            RemoteViews linha = new RemoteViews(pacote, R.layout.widget_transacao);
-            linha.setTextViewText(R.id.tx_nome, t.descricao);
-            linha.setTextViewText(R.id.tx_data, Textos.diaMes(t.data));
-            int qual = t.entrada ? R.id.tx_entrada : R.id.tx_saida;
-            linha.setViewVisibility(R.id.tx_saida, t.entrada ? View.GONE : View.VISIBLE);
-            linha.setViewVisibility(R.id.tx_entrada, t.entrada ? View.VISIBLE : View.GONE);
-            linha.setTextViewText(qual, (t.entrada && !oculto ? "+ " : "") + Textos.dinheiro(t.valor, oculto));
-            v.addView(R.id.transacoes, linha);
-        }
+    private static int porcento(double p) {
+        return (int) Math.max(0, Math.min(100, Math.round(p)));
     }
 
     private static RemoteViews vazio(Context c, String texto) {

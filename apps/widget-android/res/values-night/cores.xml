@@ -13,4 +13,10 @@
     <color name="entrada">#6FC199</color>
     <color name="saida">#E08F82</color>
     <color name="alerta">#DDB06A</color>
+    <color name="cofre_vazio">#1F2A25</color>
+    <color name="cofre_cheio">#37795B</color>
+    <color name="cartao_de">#2C5B48</color>
+    <color name="cartao_ate">#1F3F33</color>
+    <color name="cartao_suave">#B5CBC1</color>
+    <color name="cartao_chip">#BFAA78</color>
 </resources>

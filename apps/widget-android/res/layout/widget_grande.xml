@@ -16,19 +16,11 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:contentDescription="@null"
-            android:src="@drawable/logo"
-            android:tint="@color/marca" />
-
         <TextView
             android:id="@+id/situacao"
             style="@style/Rotulo"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
             android:layout_weight="1" />
 
         <TextView
@@ -36,7 +28,6 @@
             style="@style/Rotulo"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:textColor="@color/alerta"
             android:visibility="gone" />
@@ -58,11 +49,66 @@
             android:src="@drawable/ic_atualizar" />
     </LinearLayout>
 
+    <!-- Fica com o que sobrar da altura. As três camadas têm o mesmo recorte. -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1">
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/cofre_dentro"
+            android:tint="@color/cofre_vazio" />
+
+        <ImageView
+            android:id="@+id/cofre_nivel"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:tint="@color/cofre_cheio" />
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/cofre_contorno"
+            android:tint="@color/marca" />
+
+        <!-- paddingTop desce o texto do meio da caixa para a barriga, longe do olho. -->
+        <LinearLayout
+            android:id="@+id/cofre_texto"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/sobra"
+                style="@style/Valor"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/sobra_rotulo"
+                style="@style/Rotulo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/texto" />
+        </LinearLayout>
+    </FrameLayout>
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:gravity="center_vertical"
+        android:layout_marginTop="8dp"
         android:orientation="horizontal"
         android:paddingEnd="8dp">
 
@@ -70,6 +116,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:gravity="start"
             android:orientation="vertical">
 
             <TextView
@@ -82,22 +129,14 @@
                 android:id="@+id/saldo"
                 style="@style/Valor"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/saldo_mes"
-                style="@style/Rotulo"
-                android:layout_width="wrap_content"
                 android:layout_height="wrap_content" />
         </LinearLayout>
 
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:gravity="end"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
             android:orientation="vertical">
 
             <TextView
@@ -112,6 +151,14 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textColor="@color/entrada" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="end"
+            android:orientation="vertical">
 
             <TextView
                 style="@style/Rotulo"
@@ -126,30 +173,6 @@
                 android:layout_height="wrap_content"
                 android:textColor="@color/saida" />
         </LinearLayout>
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/gasto"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:orientation="vertical"
-        android:paddingEnd="8dp">
-
-        <ProgressBar
-            android:id="@+id/gasto_barra"
-            style="@android:style/Widget.Material.ProgressBar.Horizontal"
-            android:layout_width="match_parent"
-            android:layout_height="6dp"
-            android:max="100"
-            android:progressDrawable="@drawable/barra" />
-
-        <TextView
-            android:id="@+id/gasto_texto"
-            style="@style/Rotulo"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp" />
     </LinearLayout>
 
     <LinearLayout
@@ -176,20 +199,19 @@
             android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="@color/texto" android:fontFamily="sans-serif-medium" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/cartoes_titulo"
-        style="@style/Rotulo"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:text="@string/cartoes" />
-
     <LinearLayout
         android:id="@+id/cartoes"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingEnd="8dp" />
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal" />
+
+    <TextView
+        android:id="@+id/cartoes_mais"
+        style="@style/Rotulo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" />
 
     <LinearLayout
         android:id="@+id/orcamentos_cabeca"
@@ -219,22 +241,6 @@
         android:id="@+id/orcamentos"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingEnd="8dp" />
-
-    <TextView
-        android:id="@+id/transacoes_titulo"
-        style="@style/Rotulo"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:text="@string/transacoes" />
-
-    <LinearLayout
-        android:id="@+id/transacoes"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
         android:orientation="vertical"
         android:paddingEnd="8dp" />
 </LinearLayout>

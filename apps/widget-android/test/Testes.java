@@ -51,29 +51,34 @@ public class Testes {
                 + "\"itens\":[{\"id\":\"x\",\"nome\":\"Nubank\",\"faturaAberta\":980.4,\"vencimento\":\"2027-02-05\",\"limiteDisponivel\":null},"
                 + "{\"id\":\"y\",\"nome\":\"Inter\",\"faturaAberta\":0,\"vencimento\":null,\"limiteDisponivel\":null}]},"
                 + "\"orcamentos\":{\"estourados\":1,\"emAlerta\":2}}",
-                "{\"orcamentos\":[{\"categoria\":\"Lazer\",\"limite\":200,\"gasto\":50,\"percentual\":25,\"status\":\"ok\"},{\"categoria\":\"Mercado\",\"limite\":1000,\"gasto\":1120.6,\"percentual\":112.1,\"status\":\"exceeded\"}]}",
-                "{\"transacoes\":[{\"data\":\"2026-12-28\",\"descricao\":\"Padaria\",\"valor\":12.5,\"tipo\":\"despesa\"},{\"data\":\"2026-12-05\",\"descricao\":null,\"valor\":4000,\"tipo\":\"receita\"}]}"));
+                "{\"cartoes\":[{\"nome\":\"Inter\",\"limite\":null,\"faturaAberta\":{\"valor\":50,\"restante\":50,\"vencimento\":null},\"faturaFechada\":null},{\"nome\":\"Nubank\",\"limite\":{\"total\":5000,\"usado\":1500,\"disponivel\":3500,\"percentualUsado\":30},\"faturaAberta\":{\"valor\":980.4,\"restante\":980.4,\"vencimento\":\"2027-02-05\"},\"faturaFechada\":{\"valor\":1500,\"restante\":1200,\"vencimento\":\"2027-01-05\"}}]}",
+                "{\"orcamentos\":[{\"categoria\":\"Lazer\",\"limite\":200,\"gasto\":50,\"percentual\":25,\"status\":\"ok\"},{\"categoria\":\"Mercado\",\"limite\":1000,\"gasto\":1120.6,\"percentual\":112.1,\"status\":\"exceeded\"}]}"));
         igual(1234.56, r.saldoTotal);
         igual("Nubank", r.proxima.cartao);
         igual(2, r.cartoes.size());
-        igual(null, r.cartoes.get(1).vencimento);
+        igual(null, r.cartoes.get(1).vencimento); // sem vencimento vai para o fim
+        igual("Nubank", r.cartoes.get(0).nome);
+        igual(true, r.cartoes.get(0).fechada);
+        igual(1200.0, r.cartoes.get(0).valor);
+        igual(false, r.cartoes.get(1).temLimite);
         igual("Mercado", r.orcamentos.get(0).categoria);
-        igual(true, r.transacoes.get(1).entrada);
-        igual("Sem descrição", r.transacoes.get(1).descricao);
 
-        igual("R$ 1.121 de R$ 1.000", Textos.gastoDe(1120.6, 1000, 112.1, false));
-        igual("112%", Textos.gastoDe(1120.6, 1000, 112.1, true));
+        igual(0.31f, Math.round(Textos.nivel(4000, 1249.7) * 100) / 100f);
+        igual(0f, Textos.nivel(1000, -50));
+        igual(0f, Textos.nivel(0, 10));
 
-        // Alto de verdade: um cartão não ganha lista, e as transações levam o resto.
-        igual("[0, 5, 5]", java.util.Arrays.toString(Textos.linhas(395, 27, 1, 9, 20)));
-        // Baixo: nada de linha pela metade.
-        igual("[0, 0, 0]", java.util.Arrays.toString(Textos.linhas(40, 27, 3, 9, 20)));
-        // Sem orçamentos, as transações preenchem.
-        igual("[2, 0, 10]", java.util.Arrays.toString(Textos.linhas(395, 27, 2, 0, 20)));
+        igual("Fatura aberta, vence em 8 dias", Textos.fatura(false, "2027-01-05", agora));
+        igual("Inter", Textos.nomeDoCartao("Inter Cartão de Crédito"));
+        igual("Cartão de Crédito", Textos.nomeDoCartao("Cartão de Crédito"));
+        igual("Fatura fechada", Textos.fatura(true, null, agora));
+
+        igual(5, Textos.orcamentosQueCabem(480, 26, 9));
+        igual(2, Textos.orcamentosQueCabem(480, 26, 2));
+        igual(0, Textos.orcamentosQueCabem(200, 26, 9));
 
         r = Resumo.ler(Resumo.juntar("{\"atualizadoEm\":\"x\",\"saldoTotal\":-5,\"mes\":{\"entradas\":0,\"saidas\":0,\"saldo\":0},"
                 + "\"cartoes\":{\"proximoVencimento\":null,\"itens\":[]},\"orcamentos\":{\"estourados\":0,\"emAlerta\":0}}",
-                "{\"orcamentos\":[]}", "{\"transacoes\":[]}"));
+                "{\"cartoes\":[]}", "{\"orcamentos\":[]}"));
         igual(null, r.proxima);
         System.out.println(n + " testes ok");
     }

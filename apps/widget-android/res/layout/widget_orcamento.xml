@@ -3,39 +3,27 @@
      o tema claro ou escuro mesmo sem o widget atualizar. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="36dp"
+    android:layout_height="28dp"
     android:gravity="center_vertical"
-    android:orientation="vertical">
+    android:orientation="horizontal">
 
-    <LinearLayout
-        android:layout_width="match_parent"
+    <TextView
+        android:id="@+id/orc_nome"
+        style="@style/Valor"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/orc_nome"
-            style="@style/Valor"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif"
-            android:textSize="14sp" />
-
-        <TextView
-            android:id="@+id/orc_valor"
-            style="@style/Rotulo"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp" />
-    </LinearLayout>
+        android:layout_weight="4"
+        android:layout_marginEnd="8dp"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif"
+        android:textSize="14sp" />
 
     <ProgressBar
         android:id="@+id/orc_barra_ok"
         style="@android:style/Widget.Material.ProgressBar.Horizontal"
-        android:layout_width="match_parent"
-        android:layout_height="5dp"
-        android:layout_marginTop="4dp"
+        android:layout_width="0dp"
+        android:layout_height="7dp"
+        android:layout_weight="5"
         android:max="100"
         android:progressDrawable="@drawable/barra_ok"
         android:visibility="gone" />
@@ -43,9 +31,9 @@
     <ProgressBar
         android:id="@+id/orc_barra_alerta"
         style="@android:style/Widget.Material.ProgressBar.Horizontal"
-        android:layout_width="match_parent"
-        android:layout_height="5dp"
-        android:layout_marginTop="4dp"
+        android:layout_width="0dp"
+        android:layout_height="7dp"
+        android:layout_weight="5"
         android:max="100"
         android:progressDrawable="@drawable/barra_alerta"
         android:visibility="gone" />
@@ -53,10 +41,19 @@
     <ProgressBar
         android:id="@+id/orc_barra_estourado"
         style="@android:style/Widget.Material.ProgressBar.Horizontal"
-        android:layout_width="match_parent"
-        android:layout_height="5dp"
-        android:layout_marginTop="4dp"
+        android:layout_width="0dp"
+        android:layout_height="7dp"
+        android:layout_weight="5"
         android:max="100"
         android:progressDrawable="@drawable/barra_estourado"
         android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/orc_valor"
+        style="@style/Rotulo"
+        android:layout_width="48dp"
+        android:layout_height="wrap_content"
+        android:gravity="end"
+        android:textColor="@color/texto"
+        android:fontFamily="sans-serif-medium" />
 </LinearLayout>

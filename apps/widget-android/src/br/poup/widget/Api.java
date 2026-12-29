@@ -25,8 +25,8 @@ final class Api {
         try {
             String tudo = Resumo.juntar(
                     ler(origem, token, "resumo"),
-                    ler(origem, token, "orcamentos"),
-                    ler(origem, token, "transacoes?limite=20"));
+                    ler(origem, token, "cartoes"),
+                    ler(origem, token, "orcamentos"));
             Resumo.ler(tudo); // só se guarda o que dá para desenhar
             return tudo;
         } catch (JSONException e) {

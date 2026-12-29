@@ -1,32 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Um cartão. Com dois, dividem a largura pelo peso; a margem vale pela da coluna. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="28dp"
-    android:gravity="center_vertical"
-    android:orientation="horizontal">
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="8dp"
+    android:layout_weight="1"
+    android:background="@drawable/cartao"
+    android:orientation="vertical"
+    android:paddingBottom="12dp"
+    android:paddingEnd="14dp"
+    android:paddingStart="14dp"
+    android:paddingTop="12dp">
 
-    <TextView
-        android:id="@+id/cartao_nome"
-        style="@style/Valor"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:ellipsize="end"
-        android:fontFamily="sans-serif"
-        android:textSize="14sp" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="20dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/cartao_nome"
+            style="@style/Valor"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:textColor="@color/cartao_texto"
+            android:textSize="14sp" />
+
+        <ImageView
+            android:layout_width="26dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="8dp"
+            android:contentDescription="@null"
+            android:src="@drawable/chip" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/cartao_vencimento"
         style="@style/Rotulo"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp" />
+        android:layout_marginTop="6dp"
+        android:textColor="@color/cartao_suave" />
 
-    <TextView
-        android:id="@+id/cartao_valor"
-        style="@style/Valor"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
-        android:textSize="14sp" />
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/cartao_valor"
+            style="@style/Valor"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif"
+            android:textColor="@color/cartao_texto"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/cartao_limite"
+            style="@style/Rotulo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:textColor="@color/cartao_suave" />
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/cartao_barra"
+        style="@android:style/Widget.Material.ProgressBar.Horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="5dp"
+        android:layout_marginTop="8dp"
+        android:max="100"
+        android:progressDrawable="@drawable/barra_cartao" />
 </LinearLayout>

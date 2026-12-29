@@ -7,9 +7,7 @@
     <string name="saldo">Saldo</string>
     <string name="entradas">Entradas</string>
     <string name="saidas">Saídas</string>
-    <string name="cartoes">Faturas abertas</string>
     <string name="orcamentos">Orçamentos</string>
-    <string name="transacoes">Últimas transações</string>
     <!-- Preenchido pelo build.sh com POUP_WIDGET_ENDERECO; vazio no repositório, que é público. -->
     <string name="endereco_padrao"></string>
     <string name="conectar_titulo">Conectar ao Poup.</string>
